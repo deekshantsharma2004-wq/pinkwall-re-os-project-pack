@@ -1,0 +1,619 @@
+---
+import "../styles/fonts.css";
+import "../styles/global.css";
+import LogoMark from "../components/LogoMark.astro";
+
+interface Props { title: string; active: string; description?: string; }
+const { title, active, description } = Astro.props;
+const nav = [
+  { key: "agent", href: "/agent/", label: "Morning List", short: "Morning", icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>' },
+  { key: "crm", href: "/crm/", label: "Leads", short: "Leads", icon: '<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/>' },
+  { key: "calendar", href: "/calendar/", label: "Visits", short: "Visits", icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
+  { key: "queue", href: "/agent/#queue", label: "Messages", short: "Messages", icon: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/><path d="M12 8v4l2.5 2.5"/>' },
+  { key: "contacts", href: "/contacts/", label: "Contacts", short: "Contacts", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+  { key: "owner", href: "/owner/", label: "Dashboard", short: "Owner", icon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' },
+  { key: "deals", href: "/crm/?stage=Booked", label: "Deals", short: "Deals", icon: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>' },
+  { key: "money", href: "/owner/#moneyControl", label: "Money Control", short: "Money", icon: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
+  { key: "integrations", href: "/integrations/", label: "Integrations", short: "Connect+", icon: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>' },
+  { key: "reports", href: "/reports/", label: "Reports", short: "Reports", icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 15h8M8 11h4"/>' },
+  { key: "toggles", href: "/toggles/", label: "Features", short: "Features", icon: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>' },
+  { key: "connect", href: "/connect/", label: "Connect", short: "Connect", icon: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>' },
+  { key: "super", href: "/super-admin/", label: "Super Admin", short: "Super", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>' },
+];
+// Sidebar groups (V63 dock pattern — structure only, Pinkwall brand): daily work / business / system.
+const sideGroups = [
+  { label: "Overview", keys: ["agent", "owner"], moreKeys: [] as string[] },
+  { label: "Leads & Work", keys: ["crm", "calendar", "deals", "queue", "contacts"], moreKeys: [] as string[] },
+  { label: "Money", keys: ["money", "reports"], moreKeys: [] as string[] },
+  { label: "Setup", keys: ["integrations", "connect"], moreKeys: ["toggles", "super"] },
+];
+const BELL_ICON = '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>';
+const SEARCH_ICON = '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>';
+const MENU_ICON = '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>';
+const CHEVRON_ICON = '<path d="m15 18-6-6 6-6"/>';
+const BACK_ICON = '<path d="m15 18-6-6 6-6"/>';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title} — RE OS (Pinkwall Group)</title>
+  {description && <meta name="description" content={description} />}
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png" />
+  <link rel="apple-touch-icon" href="/assets/favicon-180.png" />
+  <script is:inline>try{if(sessionStorage.getItem("reos_logo_played")==="1")document.documentElement.classList.add("logo-played");else sessionStorage.setItem("reos_logo_played","1")}catch(e){}</script>
+  <script is:inline>try{if(localStorage.getItem("reos_dock_collapsed")==="1")document.documentElement.dataset.dock="collapsed"}catch(e){}</script>
+</head>
+<body>
+  <div class="offline-bar" id="offlineBar" role="status">You are offline — showing the last saved data. Changes will save on this device.</div>
+  <div class="app-shell">
+    <aside class="app-side" aria-label="App navigation">
+      <div class="side-head">
+        <a class="logo" href="/" aria-label="Pinkwall Group — Home"><LogoMark height={32} /></a>
+        <button id="dockToggle" class="dock-toggle" type="button" aria-label="Collapse sidebar" aria-expanded="true">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={CHEVRON_ICON} />
+        </button>
+      </div>
+      <form class="side-search" id="sideSearchForm" action="/crm/" method="get" role="search">
+        <input id="sideSearch" name="q" type="search" placeholder="Search leads…" aria-label="Search leads" />
+        <span class="kbd" aria-hidden="true">⌘K</span>
+      </form>
+      <button id="sideSearchBtn" class="side-search-btn" type="button" aria-label="Search leads">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={SEARCH_ICON} />
+      </button>
+      {sideGroups.map((g) => (
+        <>
+          <p class="side-lab">{g.label}</p>
+          {g.keys.map((k) => nav.find((n) => n.key === k)!).map((n) => (
+            <a class={`nav ${active === n.key ? "on" : ""}`} href={n.href} data-nav={n.key} aria-label={n.label} title={n.label}>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={n.icon} />
+              <span class="nav-lab">{n.label}</span>
+            </a>
+          ))}
+          {g.moreKeys.length > 0 && (
+            <button class="more-btn" type="button" data-more-btn aria-expanded="false" aria-label="More setup items"><span>More</span><span class="more-chev" aria-hidden="true"></span></button>
+          )}
+          {g.moreKeys.map((k) => nav.find((n) => n.key === k)!).map((n) => (
+            <a class={`nav ${active === n.key ? "on" : ""}`} href={n.href} data-nav={n.key} data-more="1" aria-label={n.label} title={n.label}>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={n.icon} />
+              <span class="nav-lab">{n.label}</span>
+            </a>
+          ))}
+        </>
+      ))}
+      <div class="quick-actions">
+        <p class="qa-lab">Quick Actions</p>
+        <a href="/book-visit/">+ Book a Visit</a>
+        <a href="/projects/">+ View Projects</a>
+        <a href="/emi-calculator/">+ EMI Calculator</a>
+      </div>
+      <div class="side-today" aria-label="Today summary">
+        <p class="qa-lab">Today</p>
+        <a class="st-row" href="/calendar/"><span>Visits today</span><b data-today-visits>0</b></a>
+        <a class="st-row" href="/agent/"><span>Overdue calls</span><b data-today-overdue>0</b></a>
+        <a class="st-row" href="/agent/#queue"><span>Messages queued</span><b data-today-queued>0</b></a>
+      </div>
+      <div class="side-foot">
+        <a class="setup-pill" id="setupPillSide" href="/connect/">
+          <span class="setup-dot" aria-hidden="true"></span>
+          <span class="setup-text">Setup status</span>
+          <span class="setup-arrow" aria-hidden="true">→</span>
+        </a>
+        <div class="side-profile">
+          <span class="profile-ava" id="sideProfileAva">A</span>
+          <span class="side-profile-txt"><b id="sideProfileName">Agent</b><span class="side-profile-sub">Viewing as</span></span>
+        </div>
+        <div class="view-as" role="group" aria-label="Switch role view">
+          <p class="va-lab">View as</p>
+          <button type="button" data-role-pick="agent"><span class="va-ava" aria-hidden="true">A</span><span class="va-txt"><b>Agent</b><span>Morning List &amp; visits</span></span><span class="va-check" aria-hidden="true">✓</span></button>
+          <button type="button" data-role-pick="owner"><span class="va-ava" aria-hidden="true">O</span><span class="va-txt"><b>Owner</b><span>Dashboard &amp; reports</span></span><span class="va-check" aria-hidden="true">✓</span></button>
+          <button type="button" data-role-pick="super"><span class="va-ava" aria-hidden="true">S</span><span class="va-txt"><b>Super Admin</b><span>All panels &amp; settings</span></span><span class="va-check" aria-hidden="true">✓</span></button>
+        </div>
+        <a class="nav side-customer" href="/" aria-label="Customer Website" title="Customer Website">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={BACK_ICON} />
+          <span class="nav-lab">Customer Website</span>
+        </a>
+      </div>
+    </aside>
+    <main class="app-main">
+      <div class="app-topbar">
+        <button id="menuBtn" class="top-menu-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appDrawer">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={MENU_ICON} />
+        </button>
+        <h1>{title}</h1>
+        <form class="top-search" id="topSearchForm" action="/crm/" method="get" role="search">
+          <input id="topSearch" name="q" type="search" placeholder="Search leads…" aria-label="Search leads" />
+        </form>
+        <a id="bellBtn" class="bell-btn" href="/agent/#queue" aria-label="Pending items">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={BELL_ICON} />
+          <span class="bell-badge" id="bellBadge" hidden>0</span>
+        </a>
+        <div class="profile-wrap">
+          <button type="button" class="profile-chip" id="profileChip" aria-haspopup="menu" aria-expanded="false">
+            <span class="profile-ava" id="profileAva">A</span>
+            <span class="profile-name" id="profileName">Agent</span>
+            <svg class="ic" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="profile-menu" id="profileMenu" role="menu" hidden>
+            <p class="profile-menu-lab">Viewing as</p>
+            <div id="roleSwitch">
+              <button data-role-pick="agent" data-role="agent" type="button" role="menuitem">Agent</button>
+              <button data-role-pick="owner" data-role="owner" type="button" role="menuitem">Owner</button>
+              <button data-role-pick="super" data-role="super" type="button" role="menuitem">Super Admin</button>
+            </div>
+            <p class="profile-menu-lab" style="margin-top:10px">More</p>
+            <a href="/toggles/" data-nav="toggles" role="menuitem">Features</a>
+            <a href="/super-admin/" data-nav="super" role="menuitem">Super Admin</a>
+            <a href="/" role="menuitem">Customer Website</a>
+            <p class="profile-menu-note">This switch only changes the view. Real staff login comes with the database connection.</p>
+          </div>
+        </div>
+      </div>
+      {/* Setup indicator: ONE surface per page. On the Agent page the hero card
+          already carries the full setup state (ring + steps), so the top row is
+          hidden there to avoid showing the same status twice. */}
+      {active !== "agent" && (
+      <a class="setup-row" id="setupPillTop" href="/connect/">
+        <span class="setup-dot" aria-hidden="true"></span>
+        <span class="setup-text">Setup status</span>
+        <span class="setup-arrow" aria-hidden="true">→</span>
+      </a>
+      )}
+      <slot />
+    </main>
+  </div>
+  <div class="app-drawer-back" id="appDrawerBack"></div>
+  <aside class="app-drawer" id="appDrawer" aria-label="App navigation" aria-hidden="true">
+    <div class="drawer-head2">
+      <a class="logo" href="/" aria-label="Pinkwall Group — Home"><LogoMark height={28} /></a>
+      <button id="drawerCloseBtn" class="drawer-close-btn" type="button" aria-label="Close navigation menu">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    {sideGroups.map((g) => (
+      <>
+        <p class="side-lab">{g.label}</p>
+        {g.keys.map((k) => nav.find((n) => n.key === k)!).map((n) => (
+          <a class={`nav ${active === n.key ? "on" : ""}`} href={n.href} data-nav={n.key} aria-label={n.label}>
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={n.icon} />
+            <span class="nav-lab">{n.label}</span>
+          </a>
+        ))}
+        {g.moreKeys.length > 0 && (
+          <button class="more-btn" type="button" data-more-btn aria-expanded="false" aria-label="More setup items"><span>More</span><span class="more-chev" aria-hidden="true"></span></button>
+        )}
+        {g.moreKeys.map((k) => nav.find((n) => n.key === k)!).map((n) => (
+          <a class={`nav ${active === n.key ? "on" : ""}`} href={n.href} data-nav={n.key} data-more="1" aria-label={n.label}>
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={n.icon} />
+            <span class="nav-lab">{n.label}</span>
+          </a>
+        ))}
+      </>
+    ))}
+    <div class="quick-actions">
+      <p class="qa-lab">Quick Actions</p>
+      <a href="/book-visit/">+ Book a Visit</a>
+      <a href="/projects/">+ View Projects</a>
+      <a href="/emi-calculator/">+ EMI Calculator</a>
+    </div>
+    <div class="side-today" aria-label="Today summary">
+      <p class="qa-lab">Today</p>
+      <a class="st-row" href="/calendar/"><span>Visits today</span><b data-today-visits>0</b></a>
+      <a class="st-row" href="/agent/"><span>Overdue calls</span><b data-today-overdue>0</b></a>
+      <a class="st-row" href="/agent/#queue"><span>Messages queued</span><b data-today-queued>0</b></a>
+    </div>
+    <div class="side-foot">
+      <a class="setup-pill" id="setupPillDrawer" href="/connect/">
+        <span class="setup-dot" aria-hidden="true"></span>
+        <span class="setup-text">Setup status</span>
+        <span class="setup-arrow" aria-hidden="true">→</span>
+      </a>
+      <div class="side-profile">
+        <span class="profile-ava" id="drawerProfileAva">A</span>
+        <span class="side-profile-txt"><b id="drawerProfileName">Agent</b><span class="side-profile-sub">Viewing as</span></span>
+      </div>
+      <div class="view-as" role="group" aria-label="Switch role view">
+        <p class="va-lab">View as</p>
+        <button type="button" data-role-pick="agent"><span class="va-ava" aria-hidden="true">A</span><span class="va-txt"><b>Agent</b><span>Morning List &amp; visits</span></span><span class="va-check" aria-hidden="true">✓</span></button>
+        <button type="button" data-role-pick="owner"><span class="va-ava" aria-hidden="true">O</span><span class="va-txt"><b>Owner</b><span>Dashboard &amp; reports</span></span><span class="va-check" aria-hidden="true">✓</span></button>
+        <button type="button" data-role-pick="super"><span class="va-ava" aria-hidden="true">S</span><span class="va-txt"><b>Super Admin</b><span>All panels &amp; settings</span></span><span class="va-check" aria-hidden="true">✓</span></button>
+      </div>
+      <a class="nav side-customer" href="/" aria-label="Customer Website">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={BACK_ICON} />
+        <span class="nav-lab">Customer Website</span>
+      </a>
+    </div>
+  </aside>
+  <div class="palette-back" id="paletteBack"></div>
+  <div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Search and quick actions" hidden>
+    <div class="palette-in">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={SEARCH_ICON} />
+      <input id="paletteInput" type="search" placeholder="Search leads, or type an action…" aria-label="Search leads and actions" autocomplete="off" />
+      <button class="btn btn-ghost btn-sm" id="paletteClose" type="button" aria-label="Close search">Esc</button>
+    </div>
+    <div class="palette-list" id="paletteList" role="listbox" aria-label="Results"></div>
+    <div class="palette-hint">↑↓ to move · Enter to open · Esc to close</div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script is:inline src="/vendor/anime.min.js" defer></script>
+  <script>
+    import { loadState, featureOn, isOverdue, setupStatus } from "../scripts/store";
+    import { istDayKey, istTodayISO, paletteSearch, escapeHtml } from "../scripts/ui";
+    // Role switch: screens show/hide by role.
+    // NOTE: real login/security arrives in Phase B (Supabase Auth) — for now this is a view switch.
+    const ROLE_PAGES: Record<string, string[]> = {
+      agent: ["agent", "crm", "calendar", "queue", "contacts", "deals"],
+      owner: ["agent", "crm", "calendar", "queue", "contacts", "deals", "owner", "money", "integrations", "reports", "toggles", "connect"],
+      super: ["agent", "crm", "calendar", "queue", "contacts", "deals", "owner", "money", "integrations", "reports", "toggles", "connect", "super"],
+    };
+    const ROLE_LABEL: Record<string, string> = { agent: "Agent", owner: "Owner", super: "Super Admin" };
+    const KEY = "reos_role";
+    function currentRole(): string {
+      const saved = localStorage.getItem(KEY);
+      if (saved && ROLE_PAGES[saved]) return saved;
+      // Guess from the page: super on the super-admin page, owner on owner/toggles/connect
+      const p = location.pathname;
+      if (p.includes("super-admin")) return "super";
+      if (p.includes("owner") || p.includes("toggles") || p.includes("connect") || p.includes("integrations") || p.includes("reports")) return "owner";
+      return "agent";
+    }
+    // Feature-OFF nav hiding (re-applied after every role change, not only at load).
+    let shellState: ReturnType<typeof loadState> | null = null;
+    try { shellState = loadState(); } catch {}
+    function applyFeatureHiding() {
+      if (!shellState) return;
+      const map: Record<string, string> = { agent: "morningGuide", crm: "crm", contacts: "crm", calendar: "visits", owner: "reports", integrations: "reports", reports: "reports" };
+      for (const [navKey, feat] of Object.entries(map)) {
+        if (!featureOn(shellState, feat)) document.querySelectorAll(`[data-nav="${navKey}"]`).forEach((a) => ((a as HTMLElement).style.display = "none"));
+      }
+    }
+    // Hide a group label when every nav link under it is hidden (role or feature OFF).
+    function syncGroupLabels() {
+      document.querySelectorAll<HTMLElement>(".app-side .side-lab, .app-drawer .side-lab").forEach((lab) => {
+        let el = lab.nextElementSibling as HTMLElement | null;
+        let anyVisible = false;
+        while (el && !el.classList.contains("side-lab")) {
+          if (el.dataset.nav && el.style.display !== "none") anyVisible = true;
+          el = el.nextElementSibling as HTMLElement | null;
+        }
+        lab.style.display = anyVisible ? "" : "none";
+      });
+    }
+    function applyRole(role: string) {
+      localStorage.setItem(KEY, role);
+      // Role guard: an Agent never sees Owner/Super pages
+      const p = location.pathname;
+      const pageKey = p.includes("super-admin") ? "super" : p.includes("owner") ? "owner" : p.includes("integrations") ? "integrations" : p.includes("reports") ? "reports" : p.includes("toggles") ? "toggles" : p.includes("connect") ? "connect" : p.includes("contacts") ? "contacts" : p.includes("crm") ? "crm" : p.includes("calendar") ? "calendar" : "agent";
+      if (!ROLE_PAGES[role].includes(pageKey)) {
+        const target: Record<string, string> = { agent: "/agent/", owner: "/owner/", super: "/super-admin/" };
+        location.replace(target[role]);
+        return;
+      }
+      document.querySelectorAll("#roleSwitch button").forEach((b) => b.classList.toggle("on", (b as HTMLElement).dataset.role === role));
+      document.querySelectorAll<HTMLElement>("[data-role-pick]").forEach((b) => b.classList.toggle("on", b.dataset.rolePick === role));
+      const nameEl = document.getElementById("profileName");
+      const avaEl = document.getElementById("profileAva");
+      if (nameEl) nameEl.textContent = ROLE_LABEL[role];
+      if (avaEl) avaEl.textContent = ROLE_LABEL[role].charAt(0);
+      for (const [nId, aId] of [["sideProfileName", "sideProfileAva"], ["drawerProfileName", "drawerProfileAva"]] as const) {
+        const n = document.getElementById(nId);
+        const a = document.getElementById(aId);
+        if (n) n.textContent = ROLE_LABEL[role];
+        if (a) a.textContent = ROLE_LABEL[role].charAt(0);
+      }
+      const allowed = ROLE_PAGES[role];
+      document.querySelectorAll("[data-nav]").forEach((a) => {
+        const k = (a as HTMLElement).dataset.nav || "";
+        (a as HTMLElement).style.display = allowed.includes(k) ? "" : "none";
+      });
+      applyFeatureHiding();
+      syncGroupLabels();
+      // Setup pill: agent cannot open Connect — keep the link valid, explain on tap instead.
+      document.querySelectorAll<HTMLElement>(".setup-pill, .setup-row, .ah-connect").forEach((pill) => {
+        pill.dataset.agentLocked = role === "agent" ? "1" : "";
+      });
+    }
+    applyRole(currentRole());
+    // Setup pill tap for Agent role: explain instead of bouncing off the role guard.
+    document.querySelectorAll<HTMLElement>(".setup-pill, .setup-row, .ah-connect").forEach((pill) => {
+      pill.addEventListener("click", (e) => {
+        if (pill.dataset.agentLocked === "1") {
+          e.preventDefault();
+          (window as any).showToast?.("Setup is completed by the owner on the Connect screen.");
+        }
+      });
+    });
+    // Profile menu: open/close + role picks.
+    const chip = document.getElementById("profileChip");
+    const menu = document.getElementById("profileMenu");
+    function closeMenu() { if (menu) menu.hidden = true; chip?.setAttribute("aria-expanded", "false"); }
+    chip?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!menu) return;
+      menu.hidden = !menu.hidden;
+      chip.setAttribute("aria-expanded", String(!menu.hidden));
+    });
+    document.addEventListener("click", (e) => { if (menu && !menu.hidden && !menu.contains(e.target as Node)) closeMenu(); });
+    // Phone side drawer (replaces the bottom bar — founder order 6 Dec 2026).
+    const drawerEl = document.getElementById("appDrawer");
+    const drawerBackEl = document.getElementById("appDrawerBack");
+    const menuBtn = document.getElementById("menuBtn");
+    let drawerOpenState = false;
+    function openDrawer() {
+      if (drawerOpenState) return;
+      drawerOpenState = true;
+      drawerEl?.classList.add("open");
+      drawerBackEl?.classList.add("open");
+      drawerEl?.setAttribute("aria-hidden", "false");
+      menuBtn?.setAttribute("aria-expanded", "true");
+      document.body.classList.add("drawer-open");
+      document.getElementById("drawerCloseBtn")?.focus();
+    }
+    function closeDrawer() {
+      if (!drawerOpenState) return;
+      drawerOpenState = false;
+      drawerEl?.classList.remove("open");
+      drawerBackEl?.classList.remove("open");
+      drawerEl?.setAttribute("aria-hidden", "true");
+      menuBtn?.setAttribute("aria-expanded", "false");
+      document.body.classList.remove("drawer-open");
+      menuBtn?.focus();
+    }
+    menuBtn?.addEventListener("click", () => (drawerOpenState ? closeDrawer() : openDrawer()));
+    drawerBackEl?.addEventListener("click", closeDrawer);
+    document.getElementById("drawerCloseBtn")?.addEventListener("click", closeDrawer);
+    drawerEl?.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a[href]")) closeDrawer();
+    });
+    addEventListener("resize", () => { if (innerWidth >= 1024 && drawerOpenState) closeDrawer(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); closeDrawer(); } });
+    function pickRole(role: string) {
+      closeMenu();
+      closeDrawer();
+      applyRole(role);
+      const target: Record<string, string> = { agent: "/agent/", owner: "/owner/", super: "/super-admin/" };
+      if (!ROLE_PAGES[role].some((k) => location.pathname.includes(k === "super" ? "super-admin" : k))) location.href = target[role];
+    }
+    document.querySelectorAll("[data-role-pick]").forEach((b) =>
+      b.addEventListener("click", () => pickRole((b as HTMLElement).dataset.rolePick || "agent"))
+    );
+    // Collapsible laptop dock (full ⇄ slim icon rail, state remembered).
+    const dockToggle = document.getElementById("dockToggle");
+    function syncDockBtn() {
+      const collapsed = document.documentElement.dataset.dock === "collapsed";
+      dockToggle?.setAttribute("aria-expanded", String(!collapsed));
+      dockToggle?.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+    }
+    function setDock(collapsed: boolean) {
+      if (collapsed) document.documentElement.dataset.dock = "collapsed";
+      else delete document.documentElement.dataset.dock;
+      try { localStorage.setItem("reos_dock_collapsed", collapsed ? "1" : "0"); } catch {}
+      syncDockBtn();
+    }
+    dockToggle?.addEventListener("click", () => setDock(document.documentElement.dataset.dock !== "collapsed"));
+    syncDockBtn();
+    document.getElementById("sideSearchBtn")?.addEventListener("click", () => openPalette());
+    // Nav "More" fold: less-used setup items stay folded until opened (remembered).
+    const MORE_KEY = "reos_nav_more";
+    function setMore(open: boolean) {
+      document.querySelectorAll(".app-side").forEach((el) => {
+        if (open) (el as HTMLElement).dataset.moreOpen = "1"; else delete (el as HTMLElement).dataset.moreOpen;
+      });
+      // Phone drawer stays flat: every role-allowed item visible, no second fold.
+      document.querySelectorAll(".app-drawer").forEach((el) => { (el as HTMLElement).dataset.moreOpen = "1"; });
+      document.querySelectorAll("[data-more-btn]").forEach((b) => b.setAttribute("aria-expanded", String(open)));
+      try { localStorage.setItem(MORE_KEY, open ? "1" : "0"); } catch {}
+    }
+    document.querySelectorAll("[data-more-btn]").forEach((b) => b.addEventListener("click", () => {
+      const side = document.querySelector(".app-side") as HTMLElement | null;
+      setMore(side?.dataset.moreOpen !== "1");
+    }));
+    try {
+      const onMorePage = location.pathname.includes("toggles") || location.pathname.includes("super-admin");
+      setMore(onMorePage || localStorage.getItem(MORE_KEY) === "1");
+    } catch {}
+    // ⌘K command palette: quick actions + screens + real lead search.
+    const paletteEl = document.getElementById("palette");
+    const paletteBack = document.getElementById("paletteBack");
+    const paletteInput = document.getElementById("paletteInput") as HTMLInputElement | null;
+    const paletteList = document.getElementById("paletteList");
+    let paletteOpen = false;
+    let paletteItems: { label: string; sub: string; href: string; group: string }[] = [];
+    let paletteActive = 0;
+    let paletteReturnFocus: HTMLElement | null = null;
+    const PALETTE_ACTIONS = [
+      { label: "New Lead", sub: "Manual entry", href: "/integrations/#manualCard", group: "Quick actions", roles: ["owner", "super"] },
+      { label: "Book a Visit", sub: "Site visit booking", href: "/book-visit/", group: "Quick actions", roles: ["agent", "owner", "super"] },
+      { label: "Add Client", sub: "Contacts", href: "/contacts/", group: "Quick actions", roles: ["agent", "owner", "super"] },
+      { label: "Import Portal CSV", sub: "99acres · Magicbricks · Google…", href: "/integrations/#csvCard", group: "Quick actions", roles: ["owner", "super"] },
+      { label: "Enter Spend", sub: "Campaigns & spend", href: "/integrations/#campaignCard", group: "Quick actions", roles: ["owner", "super"] },
+      { label: "Open CPL Board", sub: "Cost per enquiry", href: "/integrations/#cplCard", group: "Quick actions", roles: ["owner", "super"] },
+    ];
+    const PALETTE_SCREENS = [
+      { label: "Morning List — call these first", href: "/agent/", roles: ["agent", "owner", "super"] },
+      { label: "Leads (CRM Board)", href: "/crm/", roles: ["agent", "owner", "super"] },
+      { label: "Visits Calendar", href: "/calendar/", roles: ["agent", "owner", "super"] },
+      { label: "Deals (Booked)", href: "/crm/?stage=Booked", roles: ["agent", "owner", "super"] },
+      { label: "Messages (Queue)", href: "/agent/#queue", roles: ["agent", "owner", "super"] },
+      { label: "Contacts", href: "/contacts/", roles: ["agent", "owner", "super"] },
+      { label: "Dashboard (Owner)", href: "/owner/", roles: ["owner", "super"] },
+      { label: "Money Control", href: "/owner/#moneyControl", roles: ["owner", "super"] },
+      { label: "Reports", href: "/reports/", roles: ["owner", "super"] },
+      { label: "Integrations", href: "/integrations/", roles: ["owner", "super"] },
+      { label: "Connect + Settings", href: "/connect/", roles: ["owner", "super"] },
+      { label: "Features (Settings)", href: "/toggles/", roles: ["owner", "super"] },
+      { label: "Super Admin", href: "/super-admin/", roles: ["super"] },
+    ];
+    function renderPalette() {
+      if (!paletteList || !paletteInput) return;
+      const role = currentRole();
+      const q = paletteInput.value.trim();
+      const ql = q.toLowerCase();
+      const actions = PALETTE_ACTIONS.filter((a) => a.roles.includes(role) && (!ql || a.label.toLowerCase().includes(ql)));
+      const screens = PALETTE_SCREENS.filter((a) => a.roles.includes(role) && (!ql || a.label.toLowerCase().includes(ql)));
+      const leads = shellState ? paletteSearch(shellState.leads, q, 8) : [];
+      paletteItems = [
+        ...actions.map((a) => ({ label: a.label, sub: a.sub, href: a.href, group: "Quick actions" })),
+        ...screens.map((a) => ({ label: a.label, sub: "Screen", href: a.href, group: "Screens" })),
+        ...leads.map((l) => ({ label: l.name, sub: `+91 ${l.phone} · ${l.stage}`, href: `/crm/?lead=${l.id}`, group: "Leads" })),
+      ];
+      paletteActive = Math.min(paletteActive, Math.max(0, paletteItems.length - 1));
+      if (!paletteItems.length) {
+        paletteList.innerHTML = `<div class="palette-empty">No matches for "${escapeHtml(q)}" — try a lead name, phone digits, or an action like "Book a Visit".</div>`;
+        return;
+      }
+      let lastGroup = "";
+      paletteList.innerHTML = paletteItems.map((it, i) => {
+        const head = it.group !== lastGroup ? `<div class="palette-lab">${escapeHtml(it.group)}</div>` : "";
+        lastGroup = it.group;
+        return `${head}<button class="palette-item ${i === paletteActive ? "on" : ""}" type="button" role="option" aria-selected="${i === paletteActive}" data-pal="${i}"><span>${escapeHtml(it.label)}</span><span class="pi-sub">${escapeHtml(it.sub)}</span></button>`;
+      }).join("");
+      paletteList.querySelectorAll<HTMLButtonElement>("[data-pal]").forEach((b) => {
+        b.addEventListener("click", () => goPalette(Number(b.dataset.pal || 0)));
+        b.addEventListener("mouseenter", () => { paletteActive = Number(b.dataset.pal || 0); renderPalette(); });
+      });
+      paletteList.querySelector(".palette-item.on")?.scrollIntoView({ block: "nearest" });
+    }
+    function goPalette(i: number) {
+      const it = paletteItems[i];
+      if (!it) return;
+      closePalette();
+      location.href = it.href;
+    }
+    function openPalette(prefill = "") {
+      if (!paletteEl || !paletteInput) return;
+      paletteReturnFocus = document.activeElement as HTMLElement | null;
+      paletteOpen = true;
+      paletteEl.hidden = false;
+      requestAnimationFrame(() => { paletteEl.classList.add("open"); paletteBack?.classList.add("open"); });
+      paletteInput.value = prefill;
+      paletteActive = 0;
+      renderPalette();
+      paletteInput.focus();
+    }
+    let paletteSuppressFocus = false;
+    function closePalette() {
+      if (!paletteEl) return;
+      paletteOpen = false;
+      paletteSuppressFocus = true;
+      setTimeout(() => { paletteSuppressFocus = false; }, 350);
+      paletteEl.classList.remove("open");
+      paletteBack?.classList.remove("open");
+      setTimeout(() => { paletteEl.hidden = true; }, 180);
+      paletteReturnFocus?.focus?.();
+    }
+    paletteInput?.addEventListener("input", () => { paletteActive = 0; renderPalette(); });
+    paletteInput?.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); paletteActive = Math.min(paletteItems.length - 1, paletteActive + 1); renderPalette(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); paletteActive = Math.max(0, paletteActive - 1); renderPalette(); }
+      else if (e.key === "Enter") { e.preventDefault(); goPalette(paletteActive); }
+      else if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+    });
+    paletteBack?.addEventListener("click", closePalette);
+    document.getElementById("paletteClose")?.addEventListener("click", closePalette);
+    document.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (paletteOpen) closePalette(); else openPalette();
+      } else if (e.key === "Escape" && paletteOpen) closePalette();
+    });
+    // Search fields open the palette (forms keep working without JS via /crm/?q=).
+    for (const [formId, inputId] of [["topSearchForm", "topSearch"], ["sideSearchForm", "sideSearch"]] as const) {
+      const form = document.getElementById(formId);
+      const input = document.getElementById(inputId) as HTMLInputElement | null;
+      form?.addEventListener("submit", (e) => { e.preventDefault(); openPalette(input?.value || ""); });
+      input?.addEventListener("focus", () => { if (!paletteSuppressFocus && !paletteOpen) openPalette(input.value || ""); });
+    }
+    // Toggle OFF = hidden from nav
+    try {
+      const s = loadState();
+      // Setup indicator: honest activation state, subtle (founder order 2026-12-05).
+      // Single source: setupStatus() — same helper the Agent hero ring uses, so they never disagree.
+      const setup = setupStatus(s);
+      const setupText = setup.pending === 0 ? "Setup complete" : `Setup: ${setup.pending} step${setup.pending === 1 ? "" : "s"} pending`;
+      document.querySelectorAll(".setup-text").forEach((el) => (el.textContent = setupText));
+      document.querySelectorAll(".setup-dot").forEach((el) => el.classList.toggle("done", setup.pending === 0));
+      document.querySelectorAll<HTMLElement>(".setup-pill, .setup-row").forEach((el) => el.style.setProperty("--setup-pct", `${Math.round((setup.completed / setup.total) * 100)}%`));
+      const map: Record<string, string> = { agent: "morningGuide", crm: "crm", contacts: "crm", calendar: "visits", owner: "reports", integrations: "reports", reports: "reports" };
+      for (const [navKey, feat] of Object.entries(map)) {
+        if (!featureOn(s, feat)) document.querySelectorAll(`[data-nav="${navKey}"]`).forEach((a) => ((a as HTMLElement).style.display = "none"));
+      }
+      syncGroupLabels();
+      // Nav count badges — workload visible without opening the screen.
+      const todayKey = istTodayISO();
+      const badgeFor: Record<string, number> = {
+        agent: s.leads.filter((l) => isOverdue(l)).length,
+        crm: s.leads.filter((l) => l.stage === "New").length,
+        calendar: s.leads.filter((l) => l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === todayKey).length,
+        queue: s.simQueue.filter((m) => m.status === "queued").length,
+      };
+      for (const [navKey, n] of Object.entries(badgeFor)) {
+        if (!n) continue;
+        document.querySelectorAll(`[data-nav="${navKey}"]`).forEach((a) => {
+          const b = document.createElement("span");
+          b.className = "nav-badge" + (navKey === "crm" || navKey === "queue" ? " grey" : "");
+          b.textContent = String(n);
+          b.setAttribute("aria-label", `${n} pending`);
+          a.appendChild(b);
+        });
+      }
+      // Today summary (sidebar + drawer) — same real counts as the nav badges.
+      document.querySelectorAll("[data-today-visits]").forEach((el) => (el.textContent = String(badgeFor.calendar)));
+      document.querySelectorAll("[data-today-overdue]").forEach((el) => (el.textContent = String(badgeFor.agent)));
+      document.querySelectorAll("[data-today-queued]").forEach((el) => (el.textContent = String(badgeFor.queue)));
+      // Bell badge — real pending total: overdue calls + queued messages.
+      const bellN = badgeFor.agent + badgeFor.queue;
+      const bellBadge = document.getElementById("bellBadge");
+      const bellBtn = document.getElementById("bellBtn");
+      if (bellBadge && bellBtn) {
+        if (bellN > 0) {
+          bellBadge.textContent = String(bellN);
+          bellBadge.hidden = false;
+          bellBtn.setAttribute("aria-label", `${bellN} pending — overdue calls and queued messages`);
+        } else {
+          bellBadge.hidden = true;
+          bellBtn.setAttribute("aria-label", "No pending items");
+        }
+      }
+    } catch {}
+    // Offline state — honest banner, data stays on device.
+    const offBar = document.getElementById("offlineBar");
+    const syncOffline = () => offBar?.classList.toggle("on", !navigator.onLine);
+    addEventListener("offline", syncOffline);
+    addEventListener("online", syncOffline);
+    syncOffline();
+    (window as any).showToast = (msg: string) => {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add("on");
+      setTimeout(() => t.classList.remove("on"), 3200);
+    };
+    // Count-up for KPI numbers (data-count) — Anime.js odometer (self-hosted MIT),
+    // manual rAF fallback if the vendor file fails. One system across site + panels.
+    // Runs after the page script has rendered its numbers; final value is the text already shown.
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
+      const target = Number(el.dataset.count || 0);
+      const suffix = el.dataset.suffix || "";
+      if (reducedMotion || !target) { el.textContent = target.toLocaleString("en-IN") + suffix; return; }
+      const A = (window as any).anime;
+      if (A?.animate) {
+        const obj = { v: 0 };
+        A.animate(obj, { v: target, duration: 800, ease: "outCubic", onUpdate: () => { el.textContent = Math.round(obj.v).toLocaleString("en-IN") + suffix; } });
+        return;
+      }
+      const t0 = performance.now(), dur = 700;
+      const tick = (t: number) => {
+        const p = Math.min(1, (t - t0) / dur);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString("en-IN") + suffix;
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>

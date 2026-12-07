@@ -1,0 +1,66 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Super Admin — Agency Panel" active="super" description="Agency super admin — client status, system health and activation overview (no lead personal details).">
+  <p class="sample-note" style="margin-bottom:14px">This is our (agency) screen — all clients in one place. <b>No client's lead personal details are shown here</b> (DPDP rule) — business numbers only.</p>
+
+  <div class="kpi-row" style="margin-bottom:16px">
+    <div class="card kpi"><div class="num">1</div><div class="sub">Active Clients</div></div>
+    <div class="card kpi"><div class="num">₹5,999</div><div class="sub">MRR — care plan (pilot price to be finalised)</div></div>
+    <div class="card kpi"><div class="num" style="color:var(--amber)" id="pendingCount">2</div><div class="sub">Activation Pending</div></div>
+    <div class="card kpi"><div class="num" style="color:var(--green)">OK</div><div class="sub">System Health</div></div>
+  </div>
+
+  <div class="card" style="padding:20px;margin-bottom:16px;overflow-x:auto">
+    <h2 style="font-size:17px;margin-bottom:12px">Clients</h2>
+    <table class="clients-table">
+      <thead><tr><th>Client</th><th>Area</th><th>Plan</th><th>Status</th><th>Connect</th><th></th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>Pinkwall Group</b> <span class="chip chip-pink">PILOT</span></td>
+          <td>Jaipur</td><td>Full Lead OS</td>
+          <td><span class="chip chip-green">ACTIVE</span></td>
+          <td id="pinkwallConnect">Website live · WhatsApp pending · DB pending</td>
+          <td><a class="btn btn-ghost btn-sm" href="/owner/">Open Panel</a></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="sample-note" style="margin-top:10px">New clients will appear here as they join. Support-enter (opening a client's panel) happens with an audit log. Closing a client means "Pause", never delete — the data belongs to the client.</p>
+  </div>
+
+  <div style="display:grid;gap:16px" class="sa-grid">
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:17px;margin-bottom:10px">Revenue Board (MRR)</h2>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #faf0f1"><span>Pinkwall Group — care</span><b>₹5,999/mo</b></div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #faf0f1"><span>Setup (one-time)</span><b>₹29,999–39,999*</b></div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0"><span><b>Total MRR</b></span><b style="color:var(--pink-dark)">₹5,999</b></div>
+      <p class="sample-note">*Pilot price pending the founder's decision (₹29,999 + first month of care free was the recommendation).</p>
+    </div>
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:17px;margin-bottom:10px">System Health</h2>
+      <div id="health" style="font-size:14px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+  <style>@media(min-width:1024px){.sa-grid{grid-template-columns:1fr 1fr}}
+  @media(max-width:640px){.clients-table th:nth-child(2),.clients-table td:nth-child(2),.clients-table th:nth-child(3),.clients-table td:nth-child(3){display:none}}</style>
+
+  <script>
+    import { loadState } from "../scripts/store";
+    import { timeAgo, escapeHtml } from "../scripts/ui";
+    const s = loadState();
+    const dbOn = !!s.connect.supabaseUrl;
+    document.getElementById("pinkwallConnect")!.textContent = `Website live · WhatsApp pending · DB ${dbOn ? "connected" : "pending"}`;
+    document.getElementById("pendingCount")!.textContent = String(dbOn ? 1 : 2);
+    const el = document.getElementById("health")!;
+    const rows: [string, string][] = [
+      ["Data store", dbOn ? "Database connected" : "Database not connected — data is on this device"],
+      ["Total leads (on this device)", String(s.leads.length)],
+      ["Message queue", `${s.simQueue.filter((m) => m.status === "queued").length} messages queued (activation pending)`],
+      ["Database sync", dbOn ? (s.connect.lastSyncNote || "Keys saved, sync test pending") : "Not connected"],
+      ["WhatsApp auto-send", "Meta approval pending"],
+      ["Last CSV export", s.settings.lastExportAt ? timeAgo(s.settings.lastExportAt) : "Not yet"],
+      ["Last change (audit)", s.audit[0] ? `${s.audit[0].what} — ${timeAgo(s.audit[0].at)}` : "No changes"],
+    ];
+    el.innerHTML = rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:var(--grey-soft)">${escapeHtml(k)}</span><b style="text-align:right">${escapeHtml(v)}</b></div>`).join("");
+  </script>
+</App>

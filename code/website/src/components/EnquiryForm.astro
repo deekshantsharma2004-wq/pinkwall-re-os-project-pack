@@ -1,0 +1,109 @@
+---
+// Enquiry form (C4) — name, phone, budget, N12 timeline question, DPDP consent.
+// On submit a lead is created in the store (L5 duplicate merge, L6 source tag, L1 score).
+interface Props { projectSlug?: string; projectName?: string; source?: string; }
+const { projectSlug = "", projectName = "", source = "Website" } = Astro.props;
+const budgets = ["Up to ₹25 Lakh", "₹25–50 Lakh", "₹50–75 Lakh", "₹75 Lakh – 1 Cr", "₹1 Cr+"];
+const timelines = ["1–3 months", "3–6 months", "6+ months"];
+---
+<form class="enquiry-form" data-project={projectSlug} data-source={source} novalidate>
+  <!-- Honeypot: hidden from humans, bots that fill every field reveal themselves. Filled = silently rejected. -->
+  <div class="hp-field" aria-hidden="true">
+    <label>Leave this field empty<input type="text" name="company_website" tabindex="-1" autocomplete="off" /></label>
+  </div>
+  <div class="field">
+    <label for="ef-name">Your Name *</label>
+    <input id="ef-name" name="name" type="text" placeholder="e.g. Rakesh Sharma" autocomplete="name" required />
+    <p class="err" data-err="name">Please enter your name.</p>
+  </div>
+  <div class="field">
+    <label for="ef-phone">Mobile Number *</label>
+    <input id="ef-phone" name="phone" type="tel" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel" required />
+    <p class="err" data-err="phone">Please enter a valid 10-digit mobile number (starting with 6–9).</p>
+  </div>
+  <div class="field">
+    <label for="ef-budget">Budget (approx.)</label>
+    <select id="ef-budget" name="budget">
+      <option value="">— Optional —</option>
+      {budgets.map((b) => <option value={b}>{b}</option>)}
+    </select>
+  </div>
+  <div class="field">
+    <label for="ef-timeline">When do you plan to buy?</label>
+    <select id="ef-timeline" name="timeline">
+      <option value="">— Optional —</option>
+      {timelines.map((t) => <option value={t}>{t}</option>)}
+    </select>
+  </div>
+  <div class="field">
+    <label for="ef-msg">Anything specific? (optional)</label>
+    <textarea id="ef-msg" name="message" rows="2" placeholder="e.g. Corner plot preferred, or a Sunday visit?"></textarea>
+  </div>
+  <div class="field" style="display:flex;gap:8px;align-items:center">
+    <input id="ef-consent" name="consent" type="checkbox" required />
+    <label for="ef-consent" style="font-weight:400;font-size:14px;margin:0">Please contact me about this property (call/WhatsApp). My number will be used only for this enquiry. *</label>
+  </div>
+  <p class="err" data-err="consent">Please allow us to contact you to continue.</p>
+  <button class="btn btn-pink btn-block" type="submit">Send Enquiry</button>
+  <p class="sample-note" style="margin-top:10px;text-align:center">Your details are safe — used only to respond to this enquiry.</p>
+  <div class="ef-done success-pop" style="display:none;text-align:center;padding:16px 0">
+    <svg class="success-check" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M16 27l7 7 13-14"/></svg>
+    <p style="font-size:20px;font-weight:700;color:var(--green)">Thank you! Your enquiry has been received ✓</p>
+    <p style="color:var(--grey);margin-top:6px">Our team will contact you shortly. Would you like to pick a time for a site visit?</p>
+    <a class="btn btn-pink" href={`/book-visit/${projectSlug ? `?project=${projectSlug}` : ""}`} style="margin-top:12px">Book a Visit</a>
+  </div>
+</form>
+<script>
+  import { loadState, saveState, addLead, featureOn, syncLeadToSupabase, syncLatestEvent } from "../scripts/store";
+  import { isValidIndianMobile, normalizePhone, honeypotFilled } from "../scripts/ui";
+
+  document.querySelectorAll<HTMLFormElement>(".enquiry-form").forEach((form) => {
+    form.dataset.ready = "1";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const s = loadState();
+      if (!featureOn(s, "leadCapture")) {
+        (window as any).showToast?.("Enquiries are currently closed — please call us.");
+        return;
+      }
+      const fd = new FormData(form);
+      // Honeypot: a filled hidden field means a bot — reject silently (no lead, no success screen).
+      if (honeypotFilled(fd.get("company_website"))) return;
+      const name = String(fd.get("name") || "").trim();
+      const phone = String(fd.get("phone") || "");
+      const consent = fd.get("consent") === "on";
+      let ok = true;
+      const show = (k: string, on: boolean) => form.querySelector(`[data-err="${k}"]`)?.classList.toggle("on", on);
+      show("name", !(ok = ok && name.length >= 2) && name.length < 2);
+      const phoneOk = isValidIndianMobile(phone);
+      show("phone", !phoneOk); ok = ok && phoneOk;
+      show("consent", !consent); ok = ok && consent;
+      if (!ok) return;
+      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending…"; }
+      // UTM source capture (L6)
+      const utm = new URLSearchParams(location.search).get("utm_source");
+      const { lead, merged } = addLead(s, {
+        name,
+        phone: normalizePhone(phone),
+        budget: String(fd.get("budget") || ""),
+        timeline: String(fd.get("timeline") || ""),
+        property: form.dataset.project || "",
+        message: String(fd.get("message") || ""),
+        source: utm ? `Ad-${utm}` : form.dataset.source || "Website",
+      });
+      if (!saveState(s)) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Send Enquiry"; }
+        (window as any).showToast?.("We could not save your enquiry on this device — please call or WhatsApp us instead.");
+        return;
+      }
+      // Supabase sync only once the founder has entered keys on the Connect screen (default OFF)
+      syncLeadToSupabase(s, lead).then(() => saveState(s));
+      syncLatestEvent(s, lead);
+      form.querySelectorAll(":scope > *:not(.ef-done)").forEach((el) => ((el as HTMLElement).style.display = "none"));
+      const done = form.querySelector(".ef-done") as HTMLElement;
+      if (done) done.style.display = "block";
+      (window as any).showToast?.(merged ? "We found your previous enquiry — your details have been added ✓" : "Enquiry sent ✓");
+    });
+  });
+</script>

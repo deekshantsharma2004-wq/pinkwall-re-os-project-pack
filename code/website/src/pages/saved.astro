@@ -1,0 +1,55 @@
+---
+import Base from "../layouts/Base.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import { projects } from "../data/projects";
+---
+<Base title="Saved Projects" description="Your saved Pinkwall Group projects — kept on this device so you can come back to them anytime." stickyBar={true}>
+  <section class="section" style="padding-top:32px">
+    <div class="wrap">
+      <p class="kicker">Your Shortlist</p>
+      <h1 class="sec-title serif">Saved Projects</h1>
+      <p class="sec-sub">Projects you saved with the heart button. This list is kept only on this device — it is not sent anywhere.</p>
+      <div class="grid-projects" id="savedGrid" style="margin-top:20px"></div>
+      <div id="savedEmpty" style="display:none">
+        <div class="card empty-rich" style="margin-top:20px">
+          <div class="ic-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S3.5 15.5 3.5 9.8A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.5 2.8c0 5.7-8.5 10.7-8.5 10.7z"/></svg></div>
+          <h2>No saved projects yet</h2>
+          <p>Tap the heart on any project to save it here. Your shortlist will be waiting when you come back.</p>
+          <a class="btn btn-pink btn-sm" href="/projects/">Browse Projects</a>
+        </div>
+      </div>
+      <div id="savedAll" hidden>
+        {projects.map((p) => <div data-saved-slug={p.slug} hidden><ProjectCard p={p} /></div>)}
+      </div>
+      <p class="sample-note" style="margin-top:16px">Want to see them side by side? <a class="tap-link" href="/compare/" style="color:var(--pink-deep);font-weight:600">Compare projects →</a></p>
+    </div>
+  </section>
+  <script>
+    const FAV_KEY = "reos_favourites_v1";
+    const readFavs = (): string[] => {
+      try {
+        const v = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+      } catch { return []; }
+    };
+    const grid = document.getElementById("savedGrid")!;
+    const empty = document.getElementById("savedEmpty")!;
+    const all = document.getElementById("savedAll")!;
+    function renderSaved() {
+      const favs = readFavs();
+      grid.innerHTML = "";
+      let shown = 0;
+      all.querySelectorAll<HTMLElement>("[data-saved-slug]").forEach((wrap) => {
+        if (favs.includes(wrap.dataset.savedSlug || "") && wrap.firstElementChild) {
+          grid.appendChild(wrap.firstElementChild.cloneNode(true));
+          shown++;
+        }
+      });
+      empty.style.display = shown ? "none" : "block";
+      // Re-sync heart states inside the moved cards (Base layout owns the toggle logic).
+      document.dispatchEvent(new CustomEvent("reos:picks-refresh"));
+    }
+    renderSaved();
+    document.addEventListener("reos:picks", () => renderSaved());
+  </script>
+</Base>

@@ -1,0 +1,91 @@
+---
+import Base from "../layouts/Base.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import { projects, company } from "../data/projects";
+const featured = projects.filter((p) => p.featured);
+// Split number + suffix for count-up ("10+" → 10, "+"; "5 Lakh" → 5, " Lakh")
+const statParts = company.stats.map((s) => {
+  const m = s.num.match(/^([\d,]+)(.*)$/);
+  return { ...s, count: m ? Number(m[1].replace(/,/g, "")) : 0, suffix: m ? m[2] : "" };
+});
+---
+<Base title="Plots, Villas & Farm Plots in Jaipur" description="Pinkwall Group — plotting townships, farm plots and villas along Jaipur's Tonk Road, Sikar Road, Ring Road and Ajmer Road corridors. Contact us for pricing." stickyBar={true}>
+  <div class="wrap" style="padding-top:16px">
+    <section class="hero">
+      <img class="hero-img" src="/assets/hero-maharaja.jpg" srcset="/assets/hero-maharaja-480.webp 480w, /assets/hero-maharaja-768.webp 768w, /assets/hero-maharaja-1024.webp 1024w" sizes="100vw" alt="Maharaja Themed Mansion, Ajmer Road — photograph of the actual built villas" width="1024" height="800" fetchpriority="high" />
+      <div class="shade"></div>
+      <a class="hero-credit" href="/project/maharaja-themed-mansion/">Maharaja Themed Mansion — actual villas</a>
+      <div class="content">
+        <p class="kicker" style="color:var(--pink-soft)">Pinkwall Group · Jaipur</p>
+        <h1 class="serif">Your Plot. Your Home. Jaipur.</h1>
+        <p>Plots, farm plots and villas on Tonk Road, Sikar Road, Ring Road and Ajmer Road.</p>
+        <div class="cta">
+          <a class="btn btn-pink" href="/projects/">View Projects</a>
+          <a class="btn btn-ghost" href="/book-visit/">Book a Visit</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="section" style="padding-top:32px;padding-bottom:8px">
+    <div class="wrap">
+      <p class="kicker">Start Here</p>
+      <h2 class="sec-title serif">Our featured projects</h2>
+      <div class="grid-projects reveal" style="margin-top:20px">
+        {featured.map((p) => <ProjectCard p={p} />)}
+      </div>
+      <div style="text-align:center;margin-top:28px"><a class="btn btn-ghost" href="/projects/">View All 7 Projects →</a></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-bottom:0">
+    <div class="wrap">
+      <div class="trust-grid">
+        {statParts.map((s, i) => (
+          <div class={`card trust-card reveal reveal-d${i % 4}`}><div class="num" data-count={s.count} data-suffix={s.suffix}>{s.num}</div><div class="lbl">{s.label}</div></div>
+        ))}
+      </div>
+      <p class="sample-note" style="text-align:center;margin-top:10px">Company figures as stated by Pinkwall Group.</p>
+    </div>
+  </section>
+
+  <section class="section" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+    <div class="wrap">
+      <p class="kicker">How It Works</p>
+      <h2 class="sec-title serif">Three simple steps</h2>
+      <div class="steps reveal" style="margin-top:24px">
+        <div class="card step"><div class="n">1</div><h3 style="font-size:18px;margin-bottom:6px">Explore</h3><p style="color:var(--grey)">Project photos, location, sizes and RERA number — everything up front. Pricing is one click away.</p></div>
+        <div class="card step"><div class="n">2</div><h3 style="font-size:18px;margin-bottom:6px">Visit</h3><p style="color:var(--grey)">Pick a time that suits you and we will meet you at the site. We will call to confirm before your visit.</p></div>
+        <div class="card step"><div class="n">3</div><h3 style="font-size:18px;margin-bottom:6px">Own</h3><p style="color:var(--grey)">If you like it, we support you through the entire process — every step clear, right up to registry.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="card reveal" style="padding:28px;display:grid;gap:16px;align-items:center" >
+        <div>
+          <p class="kicker">EMI Calculator</p>
+          <h2 class="serif" style="font-size:26px;margin:6px 0">What will your monthly EMI be?</h2>
+          <p style="color:var(--grey)">Enter the loan amount, interest rate and tenure — your EMI appears instantly. No wrong numbers, just a straight calculation.</p>
+        </div>
+        <div><a class="btn btn-pink" href="/emi-calculator/">Calculate EMI →</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <p class="kicker">Happy Families</p>
+      <h2 class="sec-title serif">What our customers say</h2>
+      <div class="grid-projects reveal" style="margin-top:24px">
+        {company.testimonials.slice(0, 3).map((t) => (
+          <figure class="card" style="padding:22px">
+            <blockquote style="font-size:16px">“{t.text}”</blockquote>
+            <figcaption style="margin-top:12px;font-weight:700">{t.name} <span style="color:var(--grey-soft);font-weight:500">· {t.project}</span></figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>

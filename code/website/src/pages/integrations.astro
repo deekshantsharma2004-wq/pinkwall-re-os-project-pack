@@ -1,0 +1,342 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Integrations" active="integrations" description="One place to connect every lead source — database, WhatsApp, Meta, portals, Google — plus campaigns, spend entry and the CPL board.">
+  <div id="intRoot"><div class="kpi-row"><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div></div></div>
+
+  <div class="card" style="padding:20px;margin-top:16px" id="csvCard">
+    <h2 style="font-size:18px;margin-bottom:6px">Import Leads from a Portal (CSV)</h2>
+    <p class="sample-note" style="margin-bottom:12px">Portals like 99acres and Magicbricks have no public API — the honest route today is: download the leads CSV from the portal dashboard, preview it here, then import. Duplicates merge by phone number automatically. Nothing imports until you confirm the preview.</p>
+    <div style="display:grid;gap:12px" class="int-form-grid">
+      <div class="field" style="margin:0"><label for="csvPortal">Portal</label><select id="csvPortal"></select></div>
+      <div class="field" style="margin:0"><label for="csvFile">CSV file</label><input id="csvFile" type="file" accept=".csv,text/csv" /></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="csvText">…or paste the CSV here</label><textarea id="csvText" rows="4" placeholder="Name,Phone,Email,Project,Budget,Enquiry Date&#10;Rakesh Sharma,9812345670,,Vedic Villa,₹50–75 Lakh,2026-12-01"></textarea></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" id="csvPreviewBtn" type="button">Preview Import</button>
+      <button class="btn btn-pink btn-sm" id="csvImportBtn" type="button" disabled>Import Leads</button>
+    </div>
+    <p id="csvMsg" style="font-size:14px;margin-top:10px"></p>
+    <div id="csvPreviewOut" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card" style="padding:20px;margin-top:16px" id="manualCard">
+    <h2 style="font-size:18px;margin-bottom:6px">Add a Lead Manually</h2>
+    <p class="sample-note" style="margin-bottom:12px">For walk-ins, calls and portal enquiries entered by hand. Pick the source from the list — free-text sources are gone, so reports always stay correct. If the enquiry came earlier, set its actual time so response-time numbers stay honest.</p>
+    <div style="display:grid;gap:12px" class="int-form-grid">
+      <div class="field" style="margin:0"><label for="mName">Name</label><input id="mName" type="text" placeholder="e.g. Rakesh Sharma" autocomplete="off" /></div>
+      <div class="field" style="margin:0"><label for="mPhone">Mobile number</label><input id="mPhone" type="tel" inputmode="numeric" placeholder="10-digit number" autocomplete="off" /></div>
+      <div class="field" style="margin:0"><label for="mSource">Source</label><select id="mSource"></select></div>
+      <div class="field" style="margin:0"><label for="mProject">Project</label><select id="mProject"></select></div>
+      <div class="field" style="margin:0"><label for="mBudget">Budget (optional)</label><input id="mBudget" type="text" placeholder="e.g. ₹50–75 Lakh" autocomplete="off" /></div>
+      <div class="field" style="margin:0"><label for="mWhen">Enquiry time (optional)</label><input id="mWhen" type="datetime-local" /></div>
+    </div>
+    <button class="btn btn-pink btn-sm" id="mAdd" type="button" style="margin-top:12px">Add Lead</button>
+    <p id="mMsg" style="font-size:14px;margin-top:10px"></p>
+  </div>
+
+  <div class="card" style="padding:20px;margin-top:16px" id="campaignCard">
+    <h2 style="font-size:18px;margin-bottom:6px">Campaigns &amp; Spend</h2>
+    <p class="sample-note" style="margin-bottom:12px">Plan a campaign, enter the actual spend (from Ads Manager or the portal bill — GST included, the amount that was actually charged), and the CPL board below does the maths from real CRM leads. Ad accounts always stay in the client's name — we never hold client ad money.</p>
+    <div style="display:grid;gap:12px" class="int-form-grid">
+      <div class="field" style="margin:0"><label for="cName">Campaign name</label><input id="cName" type="text" placeholder="e.g. Vaishali Nagar 3BHK — Diwali Push" autocomplete="off" /></div>
+      <div class="field" style="margin:0"><label for="cPlatform">Platform</label><select id="cPlatform"><option>Meta</option><option>Google</option><option>Portal</option><option>WhatsApp</option><option>Offline</option><option>Other</option></select></div>
+      <div class="field" style="margin:0"><label for="cProject">Project</label><select id="cProject"></select></div>
+      <div class="field" style="margin:0"><label for="cBudget">Budget (₹)</label><input id="cBudget" type="number" min="0" step="500" placeholder="e.g. 25000" /></div>
+      <div class="field" style="margin:0"><label for="cStart">Start date</label><input id="cStart" type="date" /></div>
+      <div class="field" style="margin:0"><label for="cEnd">End date</label><input id="cEnd" type="date" /></div>
+    </div>
+    <button class="btn btn-pink btn-sm" id="cAdd" type="button" style="margin-top:12px">Add Campaign</button>
+    <p id="cMsg" style="font-size:14px;margin-top:10px"></p>
+    <div id="campaignOut" style="margin-top:14px"></div>
+
+    <h3 style="font-size:16px;margin:22px 0 6px">Enter Spend</h3>
+    <p class="sample-note" style="margin-bottom:12px">One entry per bill/payment. Package renewals: pick kind "Portal package" and set the renewal date — the dashboard warns 7 days before.</p>
+    <div style="display:grid;gap:12px" class="int-form-grid">
+      <div class="field" style="margin:0"><label for="sSource">Source</label><select id="sSource"></select></div>
+      <div class="field" style="margin:0"><label for="sCampaign">Campaign (optional)</label><select id="sCampaign"></select></div>
+      <div class="field" style="margin:0"><label for="sProject">Project (optional)</label><select id="sProject"></select></div>
+      <div class="field" style="margin:0"><label for="sDate">Date</label><input id="sDate" type="date" /></div>
+      <div class="field" style="margin:0"><label for="sAmount">Amount charged (₹, GST included)</label><input id="sAmount" type="number" min="0" step="100" placeholder="e.g. 10000" /></div>
+      <div class="field" style="margin:0"><label for="sKind">Kind</label><select id="sKind"><option value="ad">Ad spend</option><option value="package">Portal package</option><option value="whatsapp">WhatsApp messages</option><option value="offline">Offline (hoarding, pamphlet…)</option><option value="other">Other</option></select></div>
+      <div class="field" style="margin:0"><label for="sRenewal">Package renewal date (packages only)</label><input id="sRenewal" type="date" /></div>
+      <div class="field" style="margin:0"><label for="sNote">Note (optional)</label><input id="sNote" type="text" placeholder="e.g. Meta invoice Dec" autocomplete="off" /></div>
+    </div>
+    <button class="btn btn-pink btn-sm" id="sAdd" type="button" style="margin-top:12px">Save Spend Entry</button>
+    <p id="sMsg" style="font-size:14px;margin-top:10px"></p>
+    <div id="spendOut" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card" style="padding:20px;margin-top:16px" id="cplCard">
+    <h2 style="font-size:18px;margin-bottom:6px">CPL Board — what each enquiry costs</h2>
+    <p class="sample-note" style="margin-bottom:12px">Our numbers come only from entered spend + real CRM leads. The small line under each number is the market range (with its source) — it is never our number. Where spend is not entered, the board says so instead of showing ₹0. This board counts all time; Money Control counts this month only, so totals can differ.</p>
+    <div id="cplOut"></div>
+  </div>
+
+  <style>
+    @media(min-width:1024px){.int-form-grid{grid-template-columns:1fr 1fr}}
+    @media(min-width:1024px){.int-cards{grid-template-columns:1fr 1fr}}
+    .int-cards{display:grid;gap:16px}
+    .int-card h3{font-size:16px;margin:0 0 4px}
+    .int-steps{font-size:13.5px;color:var(--grey);margin:8px 0 0 18px;display:flex;flex-direction:column;gap:4px}
+    .bench-line{font-size:12px;color:var(--grey-soft);margin-top:2px}
+    .money-num{font-variant-numeric:tabular-nums;font-weight:700}
+  </style>
+
+  <script>
+
+      function wrapTables(root: ParentNode) {
+        root.querySelectorAll("table").forEach((tb) => {
+          if (tb.parentElement?.classList.contains("table-scroll")) return;
+          const d = document.createElement("div"); d.className = "table-scroll";
+          tb.parentNode?.insertBefore(d, tb); d.appendChild(tb);
+        });
+      }    import { loadState, saveState, INTEGRATION_DEFS, SOURCES, PORTAL_CSV_MAPS, setIntegration, setupStatus, moneyControl, sourceStats, campaignStats, addCampaign, setCampaignStatus, addSpendEntry, deleteSpendEntry, csvPreview, csvImport, addLead, benchmarkForSource, featureOn, type CsvPreviewRow } from "../scripts/store";
+    import { escapeHtml, fmtINR, isValidIndianMobile, normalizePhone, timeAgo, propertyLabel } from "../scripts/ui";
+    import { projects } from "../data/projects";
+
+    const s = loadState();
+    const root = document.getElementById("intRoot")!;
+    const toast = (m: string) => (window as any).showToast?.(m);
+
+    if (!featureOn(s, "reports")) {
+      root.innerHTML = `<div class="card empty">The Dashboard/Reports feature is currently OFF (turn it ON from the Features screen). Your data is safe.</div>`;
+      for (const id of ["csvCard", "manualCard", "campaignCard", "cplCard"]) document.getElementById(id)!.style.display = "none";
+    } else {
+      const render = () => {
+        const mc = moneyControl(s);
+        const setup = setupStatus(s);
+        const dbConnected = setup.steps.find((x) => x.key === "database")?.done;
+        const statusOf = (key: string): { chip: string; label: string } => {
+          if (key === "database") return dbConnected ? { chip: "chip-green", label: "Connected" } : { chip: "chip-warm", label: "Setup pending" };
+          const st = s.integrations[key];
+          if (st?.status === "manual") return { chip: "chip-pink", label: "Manual entry" };
+          return { chip: "chip-warm", label: "Setup pending" };
+        };
+        const manualN = INTEGRATION_DEFS.filter((d) => statusOf(d.key).label === "Manual entry").length;
+        const pendingN = INTEGRATION_DEFS.filter((d) => statusOf(d.key).label === "Setup pending").length;
+        const cplTxt = mc.overall.cpl !== null ? fmtINR(mc.overall.cpl) : (mc.spendMonthEntered > 0 ? "—" : "Spend not entered");
+
+        root.innerHTML = `
+        <div class="greet-head">
+          <div>
+            <h2>Every lead source, one screen</h2>
+            <p class="greet-sub">Connect each platform once, see what becomes automatic, and control the money — spend in, enquiries out, cost per enquiry. Nothing here is fake-connected: a card says "Connected" only when it truly is.</p>
+          </div>
+          <div class="greet-acts">
+            <a class="btn btn-pink btn-sm btn-cta" href="/reports/">Open Reports</a>
+            <a class="btn btn-ghost btn-sm" href="/connect/">Connect Screen</a>
+          </div>
+        </div>
+        <div class="kpi-row">
+          <a class="card kpi kpi-link" href="#csvCard" aria-label="Go to CSV import"><div class="num" data-count="${manualN}">${manualN}</div><div class="sub">Sources on manual entry</div><div class="sub" style="margin-top:2px">${pendingN} setup pending</div></a>
+          <a class="card kpi kpi-link" href="/owner/" aria-label="Open owner dashboard money control"><div class="num">${mc.spendMonthEntered > 0 ? fmtINR(mc.spendMonthEntered) : "—"}</div><div class="sub">Spend this month (entered)</div><div class="sub" style="margin-top:2px">${mc.lastSpendAt ? "Last entry " + timeAgo(mc.lastSpendAt) : "No spend entered yet"}</div></a>
+          <a class="card kpi kpi-link" href="/crm/" aria-label="Open lead board"><div class="num" data-count="${mc.overall.leads}">${mc.overall.leads}</div><div class="sub">Enquiries this month</div><div class="sub" style="margin-top:2px">${mc.overall.visitsDone} visits done · ${mc.overall.bookings} bookings</div></a>
+          <a class="card kpi kpi-link" href="#cplCard" aria-label="Go to CPL board"><div class="num">${cplTxt}</div><div class="sub">Cost per enquiry (overall)</div><div class="sub" style="margin-top:2px">Market range: ₹150–₹500 (Realatic 2026)</div></a>
+        </div>
+        <div class="int-cards" style="margin-top:16px">
+          ${INTEGRATION_DEFS.map((d) => {
+            const st = statusOf(d.key);
+            const saved = s.integrations[d.key];
+            const src = d.sourceTag;
+            return `<div class="card int-card" style="padding:20px" id="int-${d.key}">
+              <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">
+                <h3>${escapeHtml(d.name)}</h3>
+                <span class="chip ${st.chip}">${st.label}</span>
+              </div>
+              <p class="sample-note" style="margin-top:4px"><b>How it connects:</b> ${escapeHtml(d.method)}</p>
+              <details class="acc" style="margin-top:8px"><summary>How to connect — ${d.steps.length} steps</summary><div class="acc-body"><ol class="int-steps">${d.steps.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ol></div></details>
+              <p style="font-size:13.5px;margin-top:10px"><b>After connecting:</b> ${escapeHtml(d.afterConnect)}</p>
+              ${d.needsReview ? `<p style="font-size:13px;margin-top:8px;color:var(--amber)"><b>Honest limit:</b> ${escapeHtml(d.needsReview)}</p>` : ""}
+              ${saved?.accountName ? `<p class="sample-note" style="margin-top:8px">Account: <b>${escapeHtml(saved.accountName)}</b>${saved.updatedAt ? " · updated " + timeAgo(saved.updatedAt) : ""}</p>` : ""}
+              ${saved?.webhookUrl ? `<p class="sample-note">Webhook URL saved for the account manager (Phase 2 — not live yet).</p>` : ""}
+              <div style="display:grid;gap:8px;margin-top:12px" class="int-form-grid">
+                <div class="field" style="margin:0"><label for="acc-${d.key}">Account name (optional)</label><input id="acc-${d.key}" type="text" value="${escapeHtml(saved?.accountName || "")}" placeholder="e.g. Pinkwall Group" autocomplete="off" /></div>
+                <div class="field" style="margin:0"><label for="hook-${d.key}">Webhook URL for account manager (Phase 2, optional)</label><input id="hook-${d.key}" type="url" value="${escapeHtml(saved?.webhookUrl || "")}" placeholder="https://…" autocomplete="off" /></div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                ${d.key === "database" ? `<a class="btn btn-pink btn-sm" href="/connect/">Open Connect Screen</a>` : `<button class="btn btn-pink btn-sm" type="button" data-int-manual="${d.key}">Use Manual Entry</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-int-save="${d.key}">Save Details</button>`}
+                ${src ? `<a class="btn btn-ghost btn-sm" href="/crm/?source=${encodeURIComponent(src)}">See ${escapeHtml(src)} Leads</a>` : ""}
+                <a class="btn btn-ghost btn-sm" href="#csvCard">Import CSV</a>
+              </div>
+              <p id="int-msg-${d.key}" style="font-size:13.5px;margin-top:8px"></p>
+            </div>`;
+          }).join("")}
+        </div>`;
+
+        root.querySelectorAll<HTMLButtonElement>("[data-int-manual]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.intManual!;
+          const res = setIntegration(s, key, { status: "manual" });
+          saveState(s);
+          toast(res.ok ? "Marked as manual entry — leads come in via CSV / manual entry below." : (res.error || "Could not save."));
+          render();
+        }));
+        root.querySelectorAll<HTMLButtonElement>("[data-int-save]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.intSave!;
+          const acc = (document.getElementById(`acc-${key}`) as HTMLInputElement)?.value || "";
+          const hook = (document.getElementById(`hook-${key}`) as HTMLInputElement)?.value || "";
+          const res = setIntegration(s, key, { accountName: acc, webhookUrl: hook });
+          const msg = document.getElementById(`int-msg-${key}`)!;
+          if (!res.ok) { msg.innerHTML = `<b style="color:var(--red)">${escapeHtml(res.error || "")}</b>`; return; }
+          saveState(s);
+          msg.innerHTML = `<b style="color:var(--green)">Saved ✓</b>`;
+          toast("Integration details saved ✓");
+        }));
+
+        // Campaigns table
+        const cs = campaignStats(s);
+        document.getElementById("campaignOut")!.innerHTML = cs.length ? `
+          <div style="overflow-x:auto"><table><thead><tr><th>Campaign</th><th style="text-align:right">Budget</th><th style="text-align:right">Spend</th><th style="text-align:right">Left</th><th style="text-align:right">Leads</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">CPL</th><th>Status</th></tr></thead><tbody>
+          ${cs.map((x) => `<tr>
+            <td><a href="/crm/?campaign=${encodeURIComponent(x.campaign.id)}" aria-label="See leads from ${escapeHtml(x.campaign.name)}"><b>${escapeHtml(x.campaign.name)}</b></a><div class="bench-line">${escapeHtml(x.campaign.platform)}${x.campaign.project ? " · " + escapeHtml(propertyLabel(x.campaign.project)) : ""}${x.campaign.startDate ? " · " + escapeHtml(x.campaign.startDate) + " → " + escapeHtml(x.campaign.endDate) : ""}</div>
+            ${x.alert === "100" ? `<span class="chip chip-hot">Budget fully used</span>` : x.alert === "80" ? `<span class="chip chip-warm">80% of budget used</span>` : ""}</td>
+            <td style="text-align:right" class="money-num">${x.campaign.budgetInr ? fmtINR(x.campaign.budgetInr) : "—"}</td>
+            <td style="text-align:right" class="money-num">${x.spend ? fmtINR(x.spend) : "Spend not entered"}</td>
+            <td style="text-align:right">${x.budgetLeftPct !== null ? x.budgetLeftPct + "%" : "—"}</td>
+            <td style="text-align:right">${x.leads}</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td>
+            <td style="text-align:right" class="money-num">${x.cpl !== null ? fmtINR(x.cpl) : "—"}</td>
+            <td><select data-camp-status="${x.campaign.id}" aria-label="Campaign status" style="min-height:44px">${["Draft", "Live", "Paused", "Done"].map((st) => `<option ${st === x.campaign.status ? "selected" : ""}>${st}</option>`).join("")}</select></td>
+          </tr>`).join("")}
+          </tbody></table></div>` : `<p class="sample-note">No campaigns yet — add your first campaign above. Spend entries can also be saved without a campaign (source-wise).</p>`;
+        document.querySelectorAll<HTMLSelectElement>("[data-camp-status]").forEach((sel) => sel.addEventListener("change", () => {
+          setCampaignStatus(s, sel.dataset.campStatus!, sel.value as any);
+          saveState(s); toast("Campaign status updated ✓");
+        }));
+        const campSel = document.getElementById("sCampaign") as HTMLSelectElement;
+        campSel.innerHTML = `<option value="">No campaign (source-wise spend)</option>` + s.campaigns.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+
+        // Recent spend entries
+        const recent = s.spendEntries.slice(0, 8);
+        document.getElementById("spendOut")!.innerHTML = recent.length ? `
+          <h3 style="font-size:15px;margin-bottom:8px">Recent spend entries</h3>
+          <div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Source</th><th>Kind</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody>
+          ${recent.map((e) => `<tr><td>${escapeHtml(e.date)}</td><td><a href="/crm/?source=${encodeURIComponent(e.source)}">${escapeHtml(e.source)}</a>${e.project ? `<div class="bench-line">${escapeHtml(propertyLabel(e.project))}</div>` : ""}</td><td>${escapeHtml(e.kind)}${e.renewalDate ? `<div class="bench-line">Renews ${escapeHtml(e.renewalDate)}</div>` : ""}</td><td style="text-align:right" class="money-num">${fmtINR(e.amountInr)}</td><td><button class="btn btn-ghost btn-sm" type="button" data-spend-del="${e.id}" aria-label="Delete spend entry">Delete</button></td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="sample-note">No spend entries yet — the CPL board stays honest ("Spend not entered") until real bills are entered.</p>`;
+        document.querySelectorAll<HTMLButtonElement>("[data-spend-del]").forEach((b) => b.addEventListener("click", () => {
+          deleteSpendEntry(s, b.dataset.spendDel!); saveState(s); toast("Spend entry deleted"); render();
+        }));
+
+        // CPL board (all time — sourceStats without a range)
+        const rows = sourceStats(s);
+        const money = (v: number | null, spend: number) => v !== null ? fmtINR(v) : (spend > 0 ? "—" : "Spend not entered");
+        document.getElementById("cplOut")!.innerHTML = rows.length ? `
+          <div style="overflow-x:auto"><table><thead><tr><th>Source</th><th style="text-align:right">Spend (all time)</th><th style="text-align:right">Leads</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">CPL</th><th style="text-align:right">Cost / visit</th><th style="text-align:right">Cost / booking</th><th>Verdict</th></tr></thead><tbody>
+          ${rows.map((x) => {
+            const bench = benchmarkForSource(x.source);
+            const verdictChip = x.verdict.kind === "worth" ? `<span class="chip chip-green">${escapeHtml(x.verdict.text)}</span>` : x.verdict.kind === "stop" ? `<span class="chip chip-hot">${escapeHtml(x.verdict.text)}</span>` : `<span class="chip chip-grey">${escapeHtml(x.verdict.text)}</span>`;
+            return `<tr>
+              <td><a href="/crm/?source=${encodeURIComponent(x.source)}" aria-label="See ${escapeHtml(x.source)} leads"><b>${escapeHtml(x.source)}</b></a>${x.paid ? "" : `<div class="bench-line">No ad spend on this source</div>`}</td>
+              <td style="text-align:right" class="money-num">${x.spend ? fmtINR(x.spend) : "—"}</td>
+              <td style="text-align:right">${x.leads}</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td>
+              <td style="text-align:right"><span class="money-num">${x.paid ? money(x.cpl, x.spend) : "No spend"}</span>${bench && x.paid ? `<div class="bench-line">Market range: ${escapeHtml(bench.range)} (${escapeHtml(bench.source)})</div>` : ""}</td>
+              <td style="text-align:right"><span class="money-num">${x.paid ? money(x.costPerVisit, x.spend) : "No spend"}</span></td>
+              <td style="text-align:right"><span class="money-num">${x.paid ? money(x.costPerBooking, x.spend) : "No spend"}</span></td>
+              <td>${x.paid ? verdictChip : `<span class="chip chip-grey">Free source</span>`}</td>
+            </tr>`;
+          }).join("")}
+          </tbody></table></div>
+          <p class="sample-note" style="margin-top:10px">Verdicts appear only with 30+ leads, 4+ weeks of data and real entered spend — before that the board honestly says "Not enough data yet". Cost per booking carries a timing note: this month's bookings often come from older leads.</p>`
+          : `<p class="sample-note">No leads or spend yet — the board fills as enquiries arrive and spend is entered. Market ranges (for reference only): Meta CPL ₹150–₹500, Google ₹400–₹1,200, portals ₹250–₹900 (Realatic 2026).</p>`;
+        wrapTables(document);
+      };
+
+      // Static selects
+      const srcOptions = SOURCES.map((x) => `<option>${x}</option>`).join("");
+      (document.getElementById("mSource") as HTMLSelectElement).innerHTML = srcOptions;
+      (document.getElementById("sSource") as HTMLSelectElement).innerHTML = srcOptions + `<option>Offline / Other</option>`;
+      const projOptions = `<option value="">Not specified</option>` + projects.map((p) => `<option value="${p.slug}">${escapeHtml(p.name)}</option>`).join("");
+      for (const id of ["mProject", "cProject", "sProject"]) (document.getElementById(id) as HTMLSelectElement).innerHTML = projOptions;
+      (document.getElementById("csvPortal") as HTMLSelectElement).innerHTML = PORTAL_CSV_MAPS.map((p) => `<option value="${p.key}">${escapeHtml(p.label)}</option>`).join("");
+      (document.getElementById("sDate") as HTMLInputElement).value = new Date().toISOString().slice(0, 10);
+
+      // CSV import flow (preview → confirm → import)
+      let lastPreview: ReturnType<typeof csvPreview> | null = null;
+      const csvMsg = document.getElementById("csvMsg")!;
+      const csvOut = document.getElementById("csvPreviewOut")!;
+      const importBtn = document.getElementById("csvImportBtn") as HTMLButtonElement;
+      document.getElementById("csvFile")!.addEventListener("change", async (e) => {
+        const f = (e.target as HTMLInputElement).files?.[0];
+        if (f) (document.getElementById("csvText") as HTMLTextAreaElement).value = await f.text();
+      });
+      document.getElementById("csvPreviewBtn")!.addEventListener("click", () => {
+        const text = (document.getElementById("csvText") as HTMLTextAreaElement).value;
+        const portalKey = (document.getElementById("csvPortal") as HTMLSelectElement).value;
+        if (!text.trim()) { csvMsg.innerHTML = `<b style="color:var(--red)">Choose a CSV file or paste the CSV first.</b>`; return; }
+        lastPreview = csvPreview(s, text, portalKey);
+        const p = lastPreview;
+        csvMsg.innerHTML = `Preview for <b>${escapeHtml(p.portal.label)}</b>: <b>${p.newCount}</b> new · <b>${p.dupCount}</b> duplicate (will merge by phone) · <b>${p.errorCount}</b> with errors (will be skipped). Nothing is imported yet.`;
+        const rowHtml = (r: CsvPreviewRow) => `<tr><td>${escapeHtml(r.name || "—")}</td><td>${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.property || "—")}</td><td>${r.status === "new" ? `<span class="chip chip-green">New</span>` : r.status === "duplicate" ? `<span class="chip chip-warm">Duplicate — will merge</span>` : `<span class="chip chip-hot">Error: ${escapeHtml(r.error || "")}</span>`}</td></tr>`;
+        csvOut.innerHTML = p.rows.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Phone</th><th>Project</th><th>Status</th></tr></thead><tbody>${p.rows.slice(0, 30).map(rowHtml).join("")}</tbody></table></div>${p.rows.length > 30 ? `<p class="sample-note">Showing first 30 of ${p.rows.length} rows.</p>` : ""}` : `<p class="sample-note">No data rows found — check the CSV has a header row (Name, Phone…).</p>`;
+        importBtn.disabled = p.newCount + p.dupCount === 0;
+      });
+      importBtn.addEventListener("click", () => {
+        if (!lastPreview) return;
+        const res = csvImport(s, lastPreview);
+        saveState(s);
+        csvMsg.innerHTML = `<b style="color:var(--green)">Import done ✓</b> ${res.added} new leads added, ${res.merged} merged into existing leads, ${res.skipped} skipped. <a href="/crm/?source=${encodeURIComponent(lastPreview.portal.source)}">See these leads</a>`;
+        importBtn.disabled = true;
+        lastPreview = null;
+        toast("CSV import complete ✓");
+        render();
+      });
+
+      // Manual lead entry
+      document.getElementById("mAdd")!.addEventListener("click", () => {
+        const name = (document.getElementById("mName") as HTMLInputElement).value.trim();
+        const phone = normalizePhone((document.getElementById("mPhone") as HTMLInputElement).value);
+        const msg = document.getElementById("mMsg")!;
+        if (name.length < 2) { msg.innerHTML = `<b style="color:var(--red)">Enter the lead's name.</b>`; return; }
+        if (!isValidIndianMobile(phone)) { msg.innerHTML = `<b style="color:var(--red)">Enter a valid 10-digit mobile number (starting with 6–9).</b>`; return; }
+        const when = (document.getElementById("mWhen") as HTMLInputElement).value;
+        const { lead, merged } = addLead(s, {
+          name, phone,
+          source: (document.getElementById("mSource") as HTMLSelectElement).value,
+          property: (document.getElementById("mProject") as HTMLSelectElement).value,
+          budget: (document.getElementById("mBudget") as HTMLInputElement).value.trim(),
+          enquiryAt: when ? new Date(when).toISOString() : undefined,
+        });
+        saveState(s);
+        msg.innerHTML = merged
+          ? `<b style="color:var(--amber)">This number already exists</b> — the enquiry was merged into the existing lead. <a href="/crm/?lead=${lead.id}">Open the client profile</a>`
+          : `<b style="color:var(--green)">Lead added ✓</b> <a href="/crm/?lead=${lead.id}">Open the client profile</a>`;
+        toast(merged ? "Merged into existing lead" : "Lead added ✓");
+        render();
+      });
+
+      // Campaign + spend forms
+      document.getElementById("cAdd")!.addEventListener("click", () => {
+        const res = addCampaign(s, {
+          name: (document.getElementById("cName") as HTMLInputElement).value,
+          platform: (document.getElementById("cPlatform") as HTMLSelectElement).value,
+          project: (document.getElementById("cProject") as HTMLSelectElement).value,
+          budgetInr: Number((document.getElementById("cBudget") as HTMLInputElement).value) || 0,
+          startDate: (document.getElementById("cStart") as HTMLInputElement).value,
+          endDate: (document.getElementById("cEnd") as HTMLInputElement).value,
+        });
+        const msg = document.getElementById("cMsg")!;
+        if (!res.ok) { msg.innerHTML = `<b style="color:var(--red)">${escapeHtml(res.error || "")}</b>`; return; }
+        saveState(s); msg.innerHTML = `<b style="color:var(--green)">Campaign added ✓</b> — now enter its spend below as bills come in.`;
+        toast("Campaign added ✓"); render();
+      });
+      document.getElementById("sAdd")!.addEventListener("click", () => {
+        const res = addSpendEntry(s, {
+          source: (document.getElementById("sSource") as HTMLSelectElement).value,
+          campaignId: (document.getElementById("sCampaign") as HTMLSelectElement).value || undefined,
+          project: (document.getElementById("sProject") as HTMLSelectElement).value || undefined,
+          date: (document.getElementById("sDate") as HTMLInputElement).value,
+          amountInr: Number((document.getElementById("sAmount") as HTMLInputElement).value) || 0,
+          kind: (document.getElementById("sKind") as HTMLSelectElement).value as any,
+          renewalDate: (document.getElementById("sRenewal") as HTMLInputElement).value || undefined,
+          note: (document.getElementById("sNote") as HTMLInputElement).value,
+        });
+        const msg = document.getElementById("sMsg")!;
+        if (!res.ok) { msg.innerHTML = `<b style="color:var(--red)">${escapeHtml(res.error || "")}</b>`; return; }
+        saveState(s); msg.innerHTML = `<b style="color:var(--green)">Spend saved ✓</b> — the CPL board and money control update automatically.`;
+        toast("Spend entry saved ✓"); render();
+      });
+
+      render();
+    }
+  </script>
+</App>

@@ -1,0 +1,166 @@
+---
+import Base from "../layouts/Base.astro";
+import { projects } from "../data/projects";
+---
+<Base title="Book a Site Visit" description="Book a site visit for any Pinkwall Group project — choose a day and time that suits you." stickyBar={true}>
+  <section class="section" style="padding-top:32px">
+    <div class="wrap" style="max-width:720px">
+      <p class="kicker">Site Visit</p>
+      <h1 class="sec-title serif">Book a Visit</h1>
+      <p class="sec-sub">Choose a day and time — you will receive an instant confirmation and a reminder before your visit.</p>
+
+      <form id="bookForm" class="card" style="padding:24px;margin-top:24px" novalidate>
+        <!-- Honeypot: hidden from humans, bots that fill every field reveal themselves. Filled = silently rejected. -->
+        <div class="hp-field" aria-hidden="true">
+          <label>Leave this field empty<input type="text" name="company_website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <div class="field">
+          <label for="bk-project">Project</label>
+          <select id="bk-project" name="project">
+            {projects.map((p) => <option value={p.slug}>{p.name} — {p.corridor}</option>)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="bk-date">Select a Day</label>
+          <input id="bk-date" name="date" type="date" required />
+          <p class="err" data-err="date">Please select today or a future date — past dates cannot be booked.</p>
+        </div>
+        <div class="field">
+          <label>Select a Time</label>
+          <div class="slot-grid" id="slotGrid"></div>
+          <p class="err" data-err="slot">Please select a time.</p>
+        </div>
+        <div class="field">
+          <label for="bk-name">Your Name *</label>
+          <input id="bk-name" name="name" type="text" placeholder="e.g. Rakesh Sharma" autocomplete="name" required />
+          <p class="err" data-err="name">Please enter your name.</p>
+        </div>
+        <div class="field">
+          <label for="bk-phone">Mobile Number *</label>
+          <input id="bk-phone" name="phone" type="tel" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel" required />
+          <p class="err" data-err="phone">Please enter a valid 10-digit mobile number (starting with 6–9).</p>
+        </div>
+        <div class="field" style="display:flex;gap:8px;align-items:center">
+          <input id="bk-consent" name="consent" type="checkbox" required />
+          <label for="bk-consent" style="font-weight:400;font-size:14px;margin:0">Please contact me about this visit (call/WhatsApp). *</label>
+        </div>
+        <p class="err" data-err="consent">Please allow us to contact you to continue.</p>
+        <p class="err" data-err="clash"></p>
+        <button class="btn btn-pink btn-block" type="submit">Confirm Visit</button>
+        <p class="sample-note" style="margin-top:10px;text-align:center">After booking, our team will contact you to confirm the visit.</p>
+      </form>
+
+      <div id="bookDone" class="card success-pop" style="padding:28px;margin-top:24px;text-align:center;display:none">
+        <svg class="success-check" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M16 27l7 7 13-14"/></svg>
+        <p style="font-size:22px;font-weight:700;color:var(--green)">Visit Confirmed ✓</p>
+        <p id="bookDoneText" style="color:var(--grey);margin-top:8px"></p>
+        <p style="color:var(--grey);margin-top:6px;font-size:14px">Our team will be waiting for you at the site. We will contact you to confirm before the visit.</p>
+        <a class="btn btn-ghost" href="/projects/" style="margin-top:16px">View More Projects</a>
+      </div>
+    </div>
+  </section>
+  <script>
+    import { loadState, saveState, addLead, bookVisit, featureOn, syncLeadToSupabase, syncVisitToSupabase, syncLatestEvent } from "../scripts/store";
+    import { isValidIndianMobile, normalizePhone, istTodayISO, honeypotFilled } from "../scripts/ui";
+
+    const SLOTS = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
+    const dateInput = document.getElementById("bk-date") as HTMLInputElement;
+    const grid = document.getElementById("slotGrid")!;
+    let selectedSlot = "";
+
+    dateInput.min = istTodayISO();
+    dateInput.value = istTodayISO();
+    // Preselect from ?project=
+    const pre = new URLSearchParams(location.search).get("project");
+    if (pre) (document.getElementById("bk-project") as HTMLSelectElement).value = pre;
+
+    const projectSelect = document.getElementById("bk-project") as HTMLSelectElement;
+    function bookedSlots(dateStr: string, projectSlug: string): Set<string> {
+      const s = loadState();
+      const taken = new Set<string>();
+      for (const l of s.leads) {
+        if (l.visitAt && l.visitStatus === "booked" && l.property === projectSlug) {
+          const d = new Date(l.visitAt);
+          const ds = new Date(d.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+          if (ds === dateStr) taken.add(d.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }));
+        }
+      }
+      return taken;
+    }
+    function renderSlots() {
+      const taken = bookedSlots(dateInput.value, projectSelect.value);
+      const now = new Date();
+      const isToday = dateInput.value === istTodayISO();
+      grid.innerHTML = "";
+      selectedSlot = "";
+      for (const t of SLOTS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "slot";
+        b.textContent = t;
+        const [hh, mm] = t.split(":").map(Number);
+        const slotDate = new Date(`${dateInput.value}T${t}:00+05:30`);
+        const past = isToday && slotDate.getTime() <= now.getTime();
+        if (taken.has(t) || past) b.disabled = true;
+        b.addEventListener("click", () => {
+          grid.querySelectorAll(".slot").forEach((x) => x.classList.remove("on"));
+          b.classList.add("on");
+          selectedSlot = t;
+        });
+        grid.appendChild(b);
+      }
+    }
+    dateInput.addEventListener("change", renderSlots);
+    projectSelect.addEventListener("change", renderSlots);
+    renderSlots();
+
+    document.getElementById("bookForm")!.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const form = e.target as HTMLFormElement;
+      const s = loadState();
+      if (!featureOn(s, "visits")) { (window as any).showToast?.("Visit booking is currently closed — please call us."); return; }
+      const fd = new FormData(form);
+      // Honeypot: a filled hidden field means a bot — reject silently (no lead, no booking).
+      if (honeypotFilled(fd.get("company_website"))) return;
+      const name = String(fd.get("name") || "").trim();
+      const phone = String(fd.get("phone") || "");
+      const consent = fd.get("consent") === "on";
+      const show = (k: string, on: boolean, msg?: string) => {
+        const el = form.querySelector(`[data-err="${k}"]`) as HTMLElement;
+        if (el) { el.classList.toggle("on", on); if (msg) el.textContent = msg; }
+      };
+      let ok = true;
+      const nameOk = name.length >= 2; show("name", !nameOk); ok = ok && nameOk;
+      const phoneOk = isValidIndianMobile(phone); show("phone", !phoneOk); ok = ok && phoneOk;
+      const dateOk = !!dateInput.value && dateInput.value >= istTodayISO(); show("date", !dateOk); ok = ok && dateOk;
+      show("slot", !selectedSlot); ok = ok && !!selectedSlot;
+      show("consent", !consent); ok = ok && consent;
+      if (!ok) return;
+      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Booking…"; }
+      const when = new Date(`${dateInput.value}T${selectedSlot}:00+05:30`);
+      const { lead } = addLead(s, { name, phone: normalizePhone(phone), property: String(fd.get("project") || ""), source: "Website-Booking" });
+      const res = bookVisit(s, lead, when.toISOString());
+      if (!res.ok) {
+        show("clash", true, res.error); saveState(s); renderSlots();
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Confirm Visit"; }
+        return;
+      }
+      if (!saveState(s)) {
+        show("clash", true, "We could not save your booking on this device. Please call us to book your visit.");
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Confirm Visit"; }
+        return;
+      }
+      // Supabase sync only once the founder has entered keys on the Connect screen (default OFF)
+      syncLeadToSupabase(s, lead).then(() => saveState(s));
+      syncVisitToSupabase(s, lead).then(() => saveState(s));
+      syncLatestEvent(s, lead);
+      form.style.display = "none";
+      const done = document.getElementById("bookDone")!;
+      done.style.display = "block";
+      document.getElementById("bookDoneText")!.textContent =
+        `${name.split(" ")[0]}, your visit is confirmed for ${when.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long" })} at ${selectedSlot}.`;
+      (window as any).showToast?.("Visit booked ✓");
+    });
+  </script>
+</Base>

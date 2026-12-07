@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import { company } from "../data/projects";
+---
+<Base title="About Us" description="Pinkwall Group — a Jaipur real-estate developer. Plotting townships, farm plots and villas across the Tonk Road, Sikar Road, Ring Road and Ajmer Road corridors." stickyBar={true}>
+  <section class="section" style="padding-top:32px">
+    <div class="wrap" style="max-width:860px">
+      <p class="kicker">About Us</p>
+      <h1 class="sec-title serif">Pinkwall Group</h1>
+      <p style="color:var(--grey);font-size:17px">Pinkwall Group is a Jaipur real-estate developer — building plotting townships (Tonk Road, Sikar Road, Ring Road, Ajmer Road corridors), farm plots and 3BHK villas. Our vision: <em>"To become Rajasthan's most trusted real-estate brand."</em></p>
+
+      <div class="trust-grid" style="margin-top:28px">
+        {company.stats.map((s) => (
+          <div class="card trust-card"><div class="num">{s.num}</div><div class="lbl">{s.label}</div></div>
+        ))}
+      </div>
+      <p class="sample-note" style="text-align:center;margin-top:10px">Figures as stated by Pinkwall Group.</p>
+
+      <h2 class="serif" style="font-size:26px;margin:36px 0 14px">Our Brand</h2>
+      <div class="card" style="padding:22px">
+        <video class="brand-video" id="brandVideo" src="/assets/logo-animation.mp4" muted loop playsinline preload="metadata" aria-label="Pinkwall Group logo animation"></video>
+        <p class="sample-note" style="text-align:center;margin-top:12px">The Pinkwall Group brand film.</p>
+      </div>
+      <script>
+        // Play the brand film only while it is on screen; respect reduced-motion.
+        const bv = document.getElementById("brandVideo") as HTMLVideoElement | null;
+        if (bv && !matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+          new IntersectionObserver((es) => {
+            for (const e of es) { if (e.isIntersecting) bv.play().catch(() => {}); else bv.pause(); }
+          }, { threshold: 0.35 }).observe(bv);
+        }
+      </script>
+
+      <h2 class="serif" style="font-size:26px;margin:36px 0 14px">Our Team</h2>
+      <div class="grid-projects" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+        {company.team.map((t) => (
+          <div class="card" style="padding:20px;text-align:center">
+            <div class="avatar" style="margin:0 auto 10px;width:52px;height:52px;font-size:18px">{t.name.replace("Mr. ", "").replace("Ms. ", "").split(" ").map((w) => w[0]).slice(0, 2).join("")}</div>
+            <p style="font-weight:700">{t.name}</p>
+            <p style="color:var(--grey);font-size:14px">{t.role}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 class="serif" style="font-size:26px;margin:36px 0 14px">Office</h2>
+      <div class="card" style="padding:22px">
+        <p style="font-size:16px">{company.office}</p>
+        <p style="margin-top:8px"><a class="tap-link" href={`tel:${company.phoneTel}`} style="color:var(--pink-dark);font-weight:700">Call: {company.phoneDisplay}</a> · <a class="tap-link" href={`mailto:${company.email}`} style="color:var(--pink-dark);font-weight:700">{company.email}</a></p>
+        <a class="btn btn-ghost btn-sm" href="https://www.google.com/maps/search/?api=1&query=Pinkwall+House+Oriental+Arcade+Mahal+Road+Jagatpura+Jaipur" target="_blank" rel="noopener" style="margin-top:14px">View on Google Maps →</a>
+      </div>
+    </div>
+  </section>
+</Base>

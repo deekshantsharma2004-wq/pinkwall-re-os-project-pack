@@ -1,0 +1,332 @@
+---
+import Base from "../../layouts/Base.astro";
+import ProjectCard from "../../components/ProjectCard.astro";
+import EnquiryForm from "../../components/EnquiryForm.astro";
+import { projects, company } from "../../data/projects";
+
+export function getStaticPaths() {
+  return projects.map((p) => ({ params: { slug: p.slug }, props: { p } }));
+}
+const { p } = Astro.props;
+const similar = projects.filter((x) => x.slug !== p.slug && x.category === p.category).slice(0, 3);
+const waMsg = encodeURIComponent(`Hello, I would like to know more about ${p.name} (${p.location}).`);
+const waLink = `https://wa.me/${company.waNumber}?text=${waMsg}`;
+const kindLabel = (k: string) => (k === "render" ? "Artist's Impression (3D Render)" : k === "layout" ? "Layout Plan" : "");
+const gallery = p.gallery.map((g) => ({
+  big: `/assets/${p.slug}-g${g.n}-${g.big}.webp`,
+  srcset: `/assets/${p.slug}-g${g.n}-480.webp 480w, /assets/${p.slug}-g${g.n}-${g.big}.webp ${g.big}w`,
+  kind: g.kind,
+  label: g.tag ?? kindLabel(g.kind),
+  caption: g.caption,
+  alt: `${p.name} — ${g.caption}${g.kind === "render" ? " (artist's impression)" : g.kind === "layout" ? " (layout plan)" : ""}`,
+}));
+// Carousel = walk-through images; layout plan gets its own full-width card (readable, tap to zoom).
+const slides = gallery.map((g, i) => ({ ...g, idx: i })).filter((g) => g.kind !== "layout");
+const layoutItem = gallery.map((g, i) => ({ ...g, idx: i })).find((g) => g.kind === "layout");
+const hasRender = gallery.some((g) => g.kind === "render");
+const hasPhoto = gallery.some((g) => g.kind === "photo");
+const hasLayout = gallery.some((g) => g.kind === "layout");
+
+// Amenity-specific icons (Lucide-style stroke paths, drawn for this design system).
+const ICONS: Record<string, string> = {
+  pool: `<path d="M2 8c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2"/><path d="M2 13c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2"/><path d="M2 18c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2"/>`,
+  gym: `<path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/>`,
+  temple: `<path d="M12 3l9 6H3z"/><path d="M5 21v-8M9.5 21v-8M14.5 21v-8M19 21v-8M3 21h18"/>`,
+  tree: `<path d="M12 2l5 7h-3l4 6H6l4-6H7z"/><path d="M12 15v7"/>`,
+  shield: `<path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>`,
+  video: `<rect x="2" y="7" width="13" height="10" rx="2"/><path d="m15 10 7-3v10l-7-3"/>`,
+  droplet: `<path d="M12 3s6 6.5 6 11a6 6 0 1 1-12 0c0-4.5 6-11 6-11z"/>`,
+  route: `<circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h1"/>`,
+  smile: `<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9" r=".8" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r=".8" fill="currentColor" stroke="none"/>`,
+  users: `<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.3M17.8 15.3c2 .6 3.3 2.1 3.7 4.7"/>`,
+  coffee: `<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2M7 2v2M11 2v2"/>`,
+  zap: `<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>`,
+  activity: `<path d="M3 12h4l3 8 4-16 3 8h4"/>`,
+  heart: `<path d="M12 20.5S3.5 15.5 3.5 9.8A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 8.5 2.8c0 5.7-8.5 10.7-8.5 10.7z"/>`,
+  compass: `<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>`,
+  trophy: `<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/>`,
+  leaf: `<path d="M5 19C5 10 12 4 20 4c0 8-6 15-15 15z"/><path d="M5 19c2-6 6-9 10-11"/>`,
+  sun: `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
+  store: `<path d="M3 9l1.7-5h14.6L21 9M3 9h18M3 9v11h18V9M9 20v-5h6v5"/>`,
+  wifi: `<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8" fill="currentColor" stroke="none"/>`,
+  rain: `<path d="M7 15a4.5 4.5 0 1 1 .6-8.95A6 6 0 0 1 19 8a4 4 0 0 1-1 7.9"/><path d="M8 19l.7-2M12 19l.7-2M16 19l.7-2"/>`,
+  ruler: `<rect x="2" y="9" width="20" height="6" rx="1"/><path d="M6 9v3M10 9v3M14 9v3M18 9v3"/>`,
+  bulb: `<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z"/>`,
+  building: `<rect x="5" y="3" width="14" height="18"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/>`,
+  umbrella: `<path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z"/><path d="M12 12v6a2 2 0 0 0 4 0"/>`,
+  tank: `<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v14c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>`,
+  check: `<path d="M20 6 9 17l-5-5"/>`,
+};
+function amenIcon(name: string): string {
+  const a = name.toLowerCase();
+  if (a.includes("pool") || a.includes("pond")) return ICONS.pool;
+  if (a.includes("gym") || a.includes("fitness")) return ICONS.gym;
+  if (a.includes("temple")) return ICONS.temple;
+  if (a.includes("cctv")) return ICONS.video;
+  if (a.includes("security") || a.includes("gated")) return ICONS.shield;
+  if (a.includes("kids") || a.includes("play")) return ICONS.smile;
+  if (a.includes("cafe") || a.includes("dining") || a.includes("banquet")) return ICONS.coffee;
+  if (a.includes("club") || a.includes("community") || a.includes("hall") || a.includes("gathering")) return ICONS.users;
+  if (a.includes("sport") || a.includes("arena")) return ICONS.trophy;
+  if (a.includes("spa") || a.includes("wellness") || a.includes("meditation") || a.includes("ayurveda") || a.includes("therapy")) return ICONS.leaf;
+  if (a.includes("bird") || a.includes("sunset") || a.includes("view point")) return ICONS.sun;
+  if (a.includes("commercial") || a.includes("store") || a.includes("convenience")) return ICONS.store;
+  if (a.includes("fiber") || a.includes("connectivity")) return ICONS.wifi;
+  if (a.includes("harvesting")) return ICONS.rain;
+  if (a.includes("demarcation")) return ICONS.ruler;
+  if (a.includes("lighting")) return ICONS.bulb;
+  if (a.includes("infrastructure")) return ICONS.building;
+  if (a.includes("resort")) return ICONS.umbrella;
+  if (a.includes("tank")) return ICONS.tank;
+  if (a.includes("power") || a.includes("electric")) return ICONS.zap;
+  if (a.includes("water") || a.includes("sewerage")) return ICONS.droplet;
+  if (a.includes("road")) return ICONS.route;
+  if (a.includes("walk") || a.includes("track") || a.includes("trail")) return ICONS.activity;
+  if (a.includes("senior")) return ICONS.heart;
+  if (a.includes("vastu")) return ICONS.compass;
+  if (a.includes("park") || a.includes("garden") || a.includes("green") || a.includes("plantation") || a.includes("landscaped") || a.includes("environment")) return ICONS.tree;
+  if (a.includes("entrance") || a.includes("heritage")) return ICONS.temple;
+  return ICONS.check;
+}
+---
+<Base title={p.name} description={`${p.name} — ${p.type} at ${p.location}. ${p.reraNumber ? `RERA: ${p.reraNumber}.` : ""} Price on Request — book a site visit.`} stickyBar={true} waText={`Hello, I would like to know more about ${p.name}.`}>
+  <div class="wrap" style="padding-top:16px">
+    <nav class="crumb" style="font-size:13px;color:var(--grey-soft);margin-bottom:8px"><a href="/">Home</a> › <a href="/projects/">Projects</a> › <span style="color:var(--ink);font-weight:600;padding:0 4px">{p.name}</span></nav>
+
+    <div class="hero proj-hero">
+      <img class="hero-img" src={`${p.imageBase}.jpg`} srcset={`${p.imageBase}-480.webp 480w, ${p.imageBase}-768.webp 768w${p.imageW >= 1024 ? `, ${p.imageBase}-1024.webp 1024w` : ""}`} sizes="100vw" alt={p.heroKind === "photo" ? `${p.name} — photograph` : `${p.name} — artist's impression`} width={p.imageW} height={p.imageH} fetchpriority="high" />
+      <div class="shade"></div>
+      {p.heroKind === "render" && <span class="ai-label">Artist's Impression (3D Render)</span>}
+      <div class="content proj-hero-content">
+        <span class="chip hero-chip">{p.typeShort}</span>
+        <h1 class="serif">{p.name}</h1>
+        <p class="hero-tag">{p.tagline}</p>
+        <p class="hero-loc">
+          <svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          {p.location}
+        </p>
+        <p class="hero-rera">{p.reraNumber ? `RERA: ${p.reraNumber}` : p.rera}</p>
+      </div>
+      <a class="scroll-cue" href="#gallery" aria-label="Scroll to gallery">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </a>
+    </div>
+
+    <div class="detail-grid" style="display:grid;gap:24px;margin-top:24px">
+      <div>
+        <div class="fact-chips">
+          <span class="chip chip-src">📍 {p.location}</span>
+          {p.sizes.map((s) => <span class="chip chip-src">{s}</span>)}
+          {p.reraNumber ? <span class="chip chip-gold">RERA: {p.reraNumber}</span> : <span class="chip chip-grey">{p.rera}</span>}
+        </div>
+
+        <section class="price-card" aria-label="Price and EMI">
+          <p class="kicker" style="color:var(--pink-soft)">Price &amp; EMI</p>
+          <p class="price price-big" data-price-slug={p.slug}>Price on Request</p>
+          <p data-price-note={p.slug} class="price-note">Our team will share the exact price — we do not publish estimated numbers.</p>
+          <div class="price-emi">
+            <div>
+              <p class="price-emi-lab">EMI example · ₹40,00,000 loan · 8.5% · 20 years</p>
+              <p class="price-emi-num">₹34,713 <span>/ month</span></p>
+            </div>
+          </div>
+          <div class="price-acts">
+            <a class="btn btn-pink" href={waLink} target="_blank" rel="noopener" data-wa>Get Price on WhatsApp</a>
+            <a class="btn btn-ghost price-ghost" href="/emi-calculator/">Calculate Your EMI →</a>
+          </div>
+          <div class="price-acts" style="margin-top:8px">
+            <button type="button" class="btn btn-ghost price-ghost fav-page-btn" data-fav={p.slug} aria-pressed="false" aria-label={`Save ${p.name} to favourites`}>♡ Save to Favourites</button>
+            <button type="button" class="btn btn-ghost price-ghost compare-page-btn" data-compare={p.slug} aria-pressed="false" aria-label={`Add ${p.name} to compare`}>＋ Add to Compare</button>
+          </div>
+        </section>
+
+        <section class="proj-sec" id="gallery" aria-label="Gallery">
+          <div class="sec-head">
+            <p class="kicker">Gallery</p>
+            <h2 class="serif sec-h">See the Project</h2>
+          </div>
+          <div class="gallery reveal">
+            <div class="gal-carousel" id="galCarousel">
+              <div class="gal-track" id="galTrack">
+                {slides.map((g, si) => (
+                  <figure class="gal-item gal-slide">
+                    <button type="button" class="gal-btn" data-gal-index={g.idx} aria-label={`View larger: ${g.caption}${g.label ? ` — ${g.label}` : ""}`}>
+                      <img src={g.big} srcset={g.srcset} sizes="(max-width:768px) 86vw, 700px" alt={g.alt} loading={si === 0 ? "eager" : "lazy"} width="1024" height="640" />
+                      {g.label && <span class="gal-tag">{g.label}</span>}
+                      <span class="gal-cap">{g.caption}</span>
+                    </button>
+                  </figure>
+                ))}
+              </div>
+              {slides.length > 1 && (
+                <>
+                  <span class="gal-counter" id="galCounter">1 / {slides.length}</span>
+                  <button type="button" class="gal-arrow gal-prev" id="galPrev" aria-label="Previous image">‹</button>
+                  <button type="button" class="gal-arrow gal-next" id="galNext" aria-label="Next image">›</button>
+                </>
+              )}
+            </div>
+            {slides.length > 1 && (
+              <div class="gal-dots" id="galDots">
+                {slides.map((g, si) => <button type="button" class={`gal-dot${si === 0 ? " on" : ""}`} data-dot={si} aria-label={`Go to image ${si + 1}: ${g.caption}`}></button>)}
+              </div>
+            )}
+            {layoutItem && (
+              <figure class="gal-item layout-card">
+                <button type="button" class="gal-btn layout-btn" data-gal-index={layoutItem.idx} aria-label={`View larger: ${layoutItem.caption} — ${layoutItem.label}`}>
+                  <img src={layoutItem.big} srcset={layoutItem.srcset} sizes="(max-width:768px) 100vw, 760px" alt={layoutItem.alt} loading="lazy" width="1024" height="640" />
+                  <span class="gal-tag">{layoutItem.label}</span>
+                </button>
+                <figcaption class="layout-cap">{layoutItem.caption} — tap to view larger</figcaption>
+              </figure>
+            )}
+          </div>
+          <p class="sample-note" style="margin-top:8px">
+            {hasRender && "Images marked \u201CArtist's Impression (3D Render)\u201D are computer-generated views. "}
+            {hasPhoto && "Photographs show the actual site as shared by Pinkwall Group. "}
+            {hasLayout && "The layout plan is as shared by Pinkwall Group. "}
+            Tap any image to view it larger.
+          </p>
+          <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
+            <button type="button" class="lb-close" id="lbClose" aria-label="Close viewer">✕</button>
+            <button type="button" class="lb-nav lb-prev" id="lbPrev" aria-label="Previous image">‹</button>
+            <figure class="lb-fig">
+              <img id="lbImg" src={gallery[0].big} alt={gallery[0].alt} />
+              <figcaption id="lbCap"></figcaption>
+            </figure>
+            <button type="button" class="lb-nav lb-next" id="lbNext" aria-label="Next image">›</button>
+          </div>
+          <script is:inline define:vars={{ galleryData: gallery.map((g) => ({ big: g.big, caption: g.caption, label: g.label, alt: g.alt })) }}>
+            (function () {
+              var lb = document.getElementById("lightbox");
+              var img = document.getElementById("lbImg");
+              var cap = document.getElementById("lbCap");
+              var idx = 0;
+              function show(i) {
+                idx = (i + galleryData.length) % galleryData.length;
+                var g = galleryData[idx];
+                img.style.opacity = "0";
+                img.onload = function () { img.style.opacity = "1"; };
+                img.src = g.big;
+                if (img.complete) img.style.opacity = "1";
+                img.alt = g.alt;
+                cap.textContent = g.label ? g.caption + " — " + g.label : g.caption;
+              }
+              function open(i) { show(i); lb.hidden = false; document.body.style.overflow = "hidden"; document.getElementById("lbClose").focus(); }
+              function close() { lb.hidden = true; document.body.style.overflow = ""; }
+              document.querySelectorAll("[data-gal-index]").forEach(function (b) {
+                b.addEventListener("click", function () { open(Number(b.dataset.galIndex)); });
+              });
+              document.getElementById("lbClose").addEventListener("click", close);
+              document.getElementById("lbPrev").addEventListener("click", function () { show(idx - 1); });
+              document.getElementById("lbNext").addEventListener("click", function () { show(idx + 1); });
+              lb.addEventListener("click", function (e) { if (e.target === lb) close(); });
+              document.addEventListener("keydown", function (e) {
+                if (lb.hidden) return;
+                if (e.key === "Escape") close();
+                if (e.key === "ArrowLeft") show(idx - 1);
+                if (e.key === "ArrowRight") show(idx + 1);
+              });
+              // Carousel: counter + dots follow scroll; arrows/dots scroll by one slide.
+              var track = document.getElementById("galTrack");
+              var counter = document.getElementById("galCounter");
+              var dots = Array.prototype.slice.call(document.querySelectorAll(".gal-dot"));
+              if (track && counter) {
+                var total = track.children.length;
+                var ticking = false;
+                function slideW() { return track.children[0] ? track.children[0].getBoundingClientRect().width + 12 : track.clientWidth; }
+                function sync() {
+                  var i = Math.round(track.scrollLeft / slideW());
+                  i = Math.max(0, Math.min(total - 1, i));
+                  counter.textContent = (i + 1) + " / " + total;
+                  dots.forEach(function (d, di) { d.classList.toggle("on", di === i); });
+                  ticking = false;
+                }
+                track.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(sync); } }, { passive: true });
+                function go(dir) { track.scrollBy({ left: dir * slideW(), behavior: "smooth" }); }
+                var prev = document.getElementById("galPrev"), next = document.getElementById("galNext");
+                if (prev) prev.addEventListener("click", function () { go(-1); });
+                if (next) next.addEventListener("click", function () { go(1); });
+                dots.forEach(function (d) {
+                  d.addEventListener("click", function () { track.scrollTo({ left: Number(d.dataset.dot) * slideW(), behavior: "smooth" }); });
+                });
+              }
+            })();
+          </script>
+        </section>
+
+        <section class="proj-sec" aria-label="About the project">
+          <div class="sec-head">
+            <p class="kicker">Overview</p>
+            <h2 class="serif sec-h">About the Project</h2>
+          </div>
+          <p style="color:var(--grey)">{p.overview}</p>
+          <div class="sec-head" style="margin-top:24px">
+            <p class="kicker">Highlights</p>
+            <h2 class="serif sec-h">Why Choose This Project?</h2>
+          </div>
+          <div class="amen-grid">
+            {p.reasons.map((r) => <div class="amen"><span class="amen-ic amen-ic-green"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>{r}</div>)}
+          </div>
+        </section>
+
+        <section class="proj-sec tint" aria-label="Amenities">
+          <div class="sec-head">
+            <p class="kicker">Amenities</p>
+            <h2 class="serif sec-h">What the Township Offers</h2>
+          </div>
+          <div class="amen-grid">
+            {p.amenities.map((a) => <div class="amen"><span class="amen-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" set:html={amenIcon(a)} /></span>{a}</div>)}
+          </div>
+          <p class="sample-note" style="margin-top:8px">Amenities are as stated by Pinkwall Group.</p>
+        </section>
+
+        <section class="proj-sec" aria-label="Location">
+          <div class="sec-head">
+            <p class="kicker">Location</p>
+            <h2 class="serif sec-h">What's Nearby</h2>
+          </div>
+          <ul style="list-style:none;display:flex;flex-direction:column;gap:8px">
+            {p.nearby.map((n) => <li style="display:flex;gap:8px;align-items:flex-start"><svg class="ic" style="color:var(--pink-dark);margin-top:2px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>{n}</li>)}
+          </ul>
+          <p style="margin-top:12px"><a class="btn btn-ghost btn-sm" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + ", " + p.location)}`} target="_blank" rel="noopener">View on Google Maps →</a></p>
+        </section>
+
+        <section class="card rera-card" aria-label="RERA information">
+          <p class="kicker">RERA Information</p>
+          {p.reraNumber ? (
+            <p style="font-size:14px;margin-top:6px">Registered with Rajasthan RERA: <b>{p.reraNumber}</b>. You can verify this project on the Rajasthan RERA Authority website.</p>
+          ) : (
+            <p style="font-size:14px;margin-top:6px">{p.reraNote}</p>
+          )}
+        </section>
+      </div>
+
+      <aside>
+        <div class="card" style="padding:22px;position:sticky;top:84px" id="enquiryCard">
+          <p class="kicker">Enquire</p>
+          <h2 style="font-size:19px;margin:4px 0 4px">Enquire for Details</h2>
+          <p style="color:var(--grey);font-size:14px;margin-bottom:16px">Fill in the form — our team will contact you.</p>
+          <EnquiryForm projectSlug={p.slug} projectName={p.name} source="Website" />
+          <div style="display:flex;gap:8px;margin-top:14px">
+            <a class="btn btn-wa btn-sm" href={waLink} target="_blank" rel="noopener" data-wa style="flex:1">WhatsApp</a>
+            <a class="btn btn-ghost btn-sm" href={`tel:${company.phoneTel}`} style="flex:1">Call: {company.phoneDisplay}</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    {similar.length > 0 && (
+      <section class="section" style="padding-top:32px">
+        <p class="kicker">Keep Exploring</p>
+        <h2 class="sec-title serif" style="font-size:26px">Similar Projects</h2>
+        <div class="similar-scroll reveal" style="margin-top:20px">
+          {similar.map((x) => <ProjectCard p={x} />)}
+        </div>
+      </section>
+    )}
+  </div>
+  <style>
+    @media(min-width:1024px){.detail-grid{grid-template-columns:1fr 380px}}
+  </style>
+</Base>

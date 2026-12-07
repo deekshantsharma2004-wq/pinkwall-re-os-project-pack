@@ -1,0 +1,153 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Contacts" active="contacts" description="Contacts — every lead, client and team member in one place, with live status from the CRM.">
+  <div class="kpi-row" id="contactSummary" style="margin-bottom:16px"></div>
+  <div class="card" style="padding:18px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <h2>People</h2>
+      <input id="contactSearch" type="search" placeholder="Search contacts…" aria-label="Search contacts" style="flex:1;min-width:180px;min-height:44px;margin-left:auto" />
+    </div>
+    <div class="list-tabs" id="contactTabs" role="group" aria-label="Filter contacts">
+      <button class="fchip on" type="button" data-ctab="all">All <span class="tab-cnt" data-ctab-cnt="all">0</span></button>
+      <button class="fchip" type="button" data-ctab="active">Active Leads <span class="tab-cnt" data-ctab-cnt="active">0</span></button>
+      <button class="fchip" type="button" data-ctab="booked">Booked <span class="tab-cnt" data-ctab-cnt="booked">0</span></button>
+      <button class="fchip" type="button" data-ctab="lost">Lost <span class="tab-cnt" data-ctab-cnt="lost">0</span></button>
+      <button class="fchip" type="button" data-ctab="team">Team <span class="tab-cnt" data-ctab-cnt="team">0</span></button>
+    </div>
+    <div id="contactList" style="margin-top:8px"><div class="skel" style="height:64px;margin-top:10px"></div></div>
+  </div>
+
+  <script>
+    import { loadState, scoreLead, featureOn, contactStatus } from "../scripts/store";
+    import { escapeHtml, timeAgo, initials, propertyLabel } from "../scripts/ui";
+
+    const s = loadState();
+    const listEl = document.getElementById("contactList")!;
+    const searchEl = document.getElementById("contactSearch") as HTMLInputElement;
+    let activeTab = "all";
+    const preTab = new URLSearchParams(location.search).get("tab");
+    if (preTab && ["all", "active", "booked", "lost", "team"].includes(preTab)) activeTab = preTab;
+
+    function avaTint(name: string): string {
+      let h = 0;
+      const n = String(name || "?");
+      for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+      return "ava-t" + (h % 5);
+    }
+    function avatarHTML(name: string): string {
+      return `<span class="lead-ava ${avaTint(name)}" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
+    }
+    function statusPill(l: any): string {
+      const st = contactStatus(l);
+      const cls = st === "Booked" ? "chip-green" : st === "Lost" ? "chip-grey" : st === "In Visit" ? "chip-warm" : st === "Qualified" ? "chip-pink" : "chip-src";
+      return `<span class="chip ${cls}">${st}</span>`;
+    }
+    function bandChip(l: any): string {
+      const { score, band } = scoreLead(l);
+      const cls = band === "HOT" ? "chip-hot" : band === "WARM" ? "chip-warm" : "chip-cold";
+      return `<span class="chip ${cls}">${score} · ${band}</span>`;
+    }
+    function agentName(id: string): string {
+      return s.agents.find((a) => a.id === id)?.name || "Unassigned";
+    }
+
+    function renderSummary() {
+      const total = s.leads.length;
+      const booked = s.leads.filter((l) => l.stage === "Booked").length;
+      const active = s.leads.filter((l) => l.stage !== "Lost" && l.stage !== "Booked").length;
+      document.getElementById("contactSummary")!.innerHTML = `
+        <a class="card kpi kpi-link" href="/contacts/?tab=all" aria-label="See all contacts"><div class="num" data-count="${total}">${total}</div><div class="sub">Total Contacts</div><div class="sub" style="margin-top:2px">every enquiry received</div></a>
+        <a class="card kpi kpi-link" href="/contacts/?tab=active" aria-label="See active leads"><div class="num" data-count="${active}">${active}</div><div class="sub">Active Leads</div><div class="sub" style="margin-top:2px">in conversation now</div></a>
+        <a class="card kpi kpi-link" href="/contacts/?tab=booked" aria-label="See booked clients"><div class="num" style="color:var(--green)" data-count="${booked}">${booked}</div><div class="sub">Booked Clients</div><div class="sub" style="margin-top:2px">deals closed</div></a>
+        <a class="card kpi kpi-link" href="/contacts/?tab=team" aria-label="See team members"><div class="num" data-count="${s.agents.length}">${s.agents.length}</div><div class="sub">Team Members</div><div class="sub" style="margin-top:2px">agents on the board</div></a>`;
+    }
+
+    function tabCounts() {
+      return {
+        all: s.leads.length,
+        active: s.leads.filter((l) => l.stage !== "Lost" && l.stage !== "Booked").length,
+        booked: s.leads.filter((l) => l.stage === "Booked").length,
+        lost: s.leads.filter((l) => l.stage === "Lost").length,
+        team: s.agents.length,
+      };
+    }
+
+    function leadRow(l: any): string {
+      const phoneDigits = String(l.phone).replace(/\D/g, "");
+      const waHref = `https://wa.me/91${phoneDigits}?text=${encodeURIComponent(`Hello ${l.name.split(" ")[0]}, this is Pinkwall Group.`)}`;
+      return `<div class="contact-row">
+        ${avatarHTML(l.name)}
+        <a class="contact-main" href="/crm/?lead=${l.id}" aria-label="Open ${escapeHtml(l.name)}'s profile">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="contact-name">${escapeHtml(l.name)}</span>${statusPill(l)}${bandChip(l)}</div>
+          <div class="contact-meta">+91 ${escapeHtml(l.phone)} · ${escapeHtml(propertyLabel(l.property) || "Project not shared")} · ${escapeHtml(l.budget || "Budget not shared")}</div>
+          <div class="contact-meta">${escapeHtml(agentName(l.agentId))} · ${escapeHtml(l.source)} · ${escapeHtml(timeAgo(l.createdAt))}</div>
+        </a>
+        <div class="contact-acts">
+          <a class="btn btn-pink btn-sm" href="tel:+91${phoneDigits}" aria-label="Call ${escapeHtml(l.name)}">Call</a>
+          <a class="btn btn-wa btn-sm" href="${waHref}" target="_blank" rel="noopener" aria-label="WhatsApp ${escapeHtml(l.name)}">WhatsApp</a>
+          <a class="btn btn-ghost btn-sm" href="/crm/?lead=${l.id}">File</a>
+        </div>
+      </div>`;
+    }
+
+    function teamRow(a: any): string {
+      const leads = s.leads.filter((l) => l.agentId === a.id);
+      const calls = leads.reduce((n: number, l: any) => n + l.callCount, 0);
+      const visits = leads.filter((l) => l.visitStatus === "done").length;
+      return `<div class="contact-row">
+        ${avatarHTML(a.name)}
+        <a class="contact-main" href="/crm/?agent=${a.id}" aria-label="See ${escapeHtml(a.name)}'s leads">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="contact-name">${escapeHtml(a.name)}</span><span class="chip chip-pink">Team</span></div>
+          <div class="contact-meta">${leads.length} leads assigned · ${calls} calls logged · ${visits} visits done</div>
+          <div class="contact-meta">${a.phone ? "+91 " + escapeHtml(a.phone) : "Phone not added yet — add it on the Connect screen"}</div>
+        </a>
+        <div class="contact-acts">
+          ${a.phone ? `<a class="btn btn-pink btn-sm" href="tel:+91${String(a.phone).replace(/\D/g, "")}" aria-label="Call ${escapeHtml(a.name)}">Call</a>` : `<a class="btn btn-ghost btn-sm" href="/connect/">Add phone</a>`}
+        </div>
+      </div>`;
+    }
+
+    function render() {
+      renderSummary();
+      const counts = tabCounts();
+      document.querySelectorAll<HTMLElement>("[data-ctab-cnt]").forEach((el) => {
+        const k = el.dataset.ctabCnt as keyof typeof counts;
+        el.textContent = String(counts[k] ?? 0);
+      });
+      document.querySelectorAll<HTMLElement>("[data-ctab]").forEach((b) => b.classList.toggle("on", b.dataset.ctab === activeTab));
+      if (!featureOn(s, "crm")) {
+        listEl.innerHTML = `<p class="empty">The CRM feature is currently OFF (turn it ON from the Features screen). Contacts will appear here once it is on.</p>`;
+        return;
+      }
+      const q = searchEl.value.trim().toLowerCase();
+      const matches = (l: any) => !q || l.name.toLowerCase().includes(q) || String(l.phone).includes(q.replace(/\D/g, "") || q) || propertyLabel(l.property).toLowerCase().includes(q);
+      if (activeTab === "team") {
+        const team = s.agents.filter((a) => !q || a.name.toLowerCase().includes(q));
+        listEl.innerHTML = team.length
+          ? team.map(teamRow).join("")
+          : `<p class="empty">No team member matches this search.</p>`;
+        return;
+      }
+      let leads = [...s.leads].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+      if (activeTab === "active") leads = leads.filter((l) => l.stage !== "Lost" && l.stage !== "Booked");
+      else if (activeTab === "booked") leads = leads.filter((l) => l.stage === "Booked");
+      else if (activeTab === "lost") leads = leads.filter((l) => l.stage === "Lost");
+      leads = leads.filter(matches);
+      if (!s.leads.length) {
+        listEl.innerHTML = `<div class="empty-rich"><h2>No contacts yet</h2><p>Every website enquiry becomes a contact here — with phone, project, budget and live status. Share your website link to get the first one.</p><a class="btn btn-ghost btn-sm" href="/projects/" style="margin-top:12px">View Projects</a></div>`;
+        return;
+      }
+      listEl.innerHTML = leads.length
+        ? leads.map(leadRow).join("")
+        : `<p class="empty">No contacts match this filter${q ? " and search" : ""} — try another tab.</p>`;
+    }
+
+    document.querySelectorAll<HTMLElement>("[data-ctab]").forEach((b) => b.addEventListener("click", () => {
+      activeTab = b.dataset.ctab || "all";
+      render();
+    }));
+    searchEl.addEventListener("input", render);
+    render();
+  </script>
+</App>

@@ -1,0 +1,118 @@
+---
+import Base from "../layouts/Base.astro";
+import { projects, company } from "../data/projects";
+const waMsg = encodeURIComponent("Hello, I would like help choosing between Pinkwall Group projects.");
+const waLink = `https://wa.me/${company.waNumber}?text=${waMsg}`;
+---
+<Base title="Compare Projects" description="Compare up to 3 Pinkwall Group projects side by side — location, sizes, amenities and RERA details. Pricing is shared by our team." stickyBar={true}>
+  <section class="section" style="padding-top:32px">
+    <div class="wrap">
+      <p class="kicker">Side by Side</p>
+      <h1 class="sec-title serif">Compare Projects</h1>
+      <p class="sec-sub">Pick any 2 or 3 projects and see them next to each other. Pricing stays "Price on Request" — our team shares the exact rate; we do not publish estimated numbers.</p>
+
+      <div class="card" style="padding:18px 20px;margin-top:20px" id="pickerCard">
+        <p class="label" style="margin-bottom:10px">Choose projects (2–3)</p>
+        <div class="compare-picker" id="comparePicker">
+          {projects.map((p) => (
+            <button type="button" class="fchip" data-pick={p.slug} aria-pressed="false">{p.name}</button>
+          ))}
+        </div>
+        <p class="sample-note" id="pickerNote" style="margin-top:10px">Tap to add or remove. Your picks are kept on this device.</p>
+      </div>
+
+      <div id="compareWrap" style="margin-top:20px"></div>
+
+      <div class="card" style="padding:22px;margin-top:20px;display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+        <div style="flex:1;min-width:240px">
+          <h2 class="serif" style="font-size:22px">Still deciding?</h2>
+          <p style="color:var(--grey);margin-top:4px">Tell us your budget and preferred area — we will shortlist the right options for you.</p>
+        </div>
+        <a class="btn btn-pink" href={waLink} target="_blank" rel="noopener" data-wa>Ask on WhatsApp</a>
+      </div>
+    </div>
+  </section>
+
+  <script define:vars={{ projectData: projects.map((p) => ({ slug: p.slug, name: p.name, type: p.type, typeShort: p.typeShort, location: p.location, corridor: p.corridor, rera: p.rera, reraNumber: p.reraNumber || "", sizes: p.sizes, amenities: p.amenities, galleryCount: p.gallery.length, imageBase: p.imageBase, heroKind: p.heroKind, tagline: p.tagline })) }}>
+    const CMP_KEY = "reos_compare_v1";
+    const readCmps = () => {
+      try {
+        const v = JSON.parse(localStorage.getItem(CMP_KEY) || "[]");
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+      } catch { return []; }
+    };
+    const writeCmps = (v) => { try { localStorage.setItem(CMP_KEY, JSON.stringify(v)); } catch {} };
+    // URL picks win (?p=a,b), else the saved selection on this device.
+    const urlPicks = (new URLSearchParams(location.search).get("p") || "").split(",").map((x) => x.trim()).filter(Boolean);
+    let picks = (urlPicks.length ? urlPicks : readCmps()).filter((s) => projectData.some((p) => p.slug === s)).slice(0, 3);
+    writeCmps(picks);
+
+    const picker = document.getElementById("comparePicker");
+    const wrap = document.getElementById("compareWrap");
+    const note = document.getElementById("pickerNote");
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+    function priceFor(slug) {
+      try {
+        const raw = localStorage.getItem("reos_pilot_v1");
+        const parsed = raw ? JSON.parse(raw) : null;
+        return String(parsed?.settings?.projectPrices?.[slug] || "").trim();
+      } catch { return ""; }
+    }
+    function row(label, cells) {
+      return `<tr><th scope="row">${label}</th>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+    }
+    function render() {
+      picker.querySelectorAll("[data-pick]").forEach((b) => {
+        const on = picks.includes(b.dataset.pick);
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      note.textContent = picks.length >= 3
+        ? "3 selected — that is the maximum. Remove one to pick another."
+        : `${picks.length} selected · pick ${picks.length < 2 ? "at least 2" : "up to 3"} to compare.`;
+      if (picks.length < 2) {
+        wrap.innerHTML = `<div class="card empty-rich"><h2>Pick 2 projects to compare</h2><p>Choose from the list above — location, sizes, amenities and RERA details will appear here side by side.</p></div>`;
+        return;
+      }
+      const chosen = picks.map((s) => projectData.find((p) => p.slug === s)).filter(Boolean);
+      const head = chosen.map((p) => `<td class="cmp-head">
+        <img src="${p.imageBase}-480.webp" alt="${esc(p.name)}${p.heroKind === "photo" ? " — photograph" : " — artist's impression"}" loading="lazy" width="480" height="270" />
+        ${p.heroKind === "render" ? '<span class="cmp-ai">Artist\'s Impression</span>' : ""}
+        <span class="cmp-name">${esc(p.name)}</span>
+        <span class="cmp-tag">${esc(p.tagline)}</span>
+      </td>`).join("");
+      wrap.innerHTML = `<div class="card cmp-scroll"><table class="cmp-table">
+        <tbody>
+        <tr><th scope="row"></th>${head}</tr>
+        ${row("Price", chosen.map((p) => `<b>${esc(priceFor(p.slug) || "Price on Request")}</b>`))}
+        ${row("Type", chosen.map((p) => esc(p.type)))}
+        ${row("Location", chosen.map((p) => esc(p.location)))}
+        ${row("Area / Corridor", chosen.map((p) => esc(p.corridor)))}
+        ${row("Sizes", chosen.map((p) => p.sizes.map(esc).join("<br>")))}
+        ${row("Amenities", chosen.map((p) => `<b>${p.amenities.length}</b> — ${p.amenities.slice(0, 6).map(esc).join(", ")}${p.amenities.length > 6 ? "…" : ""}`))}
+        ${row("Photos", chosen.map((p) => `${p.galleryCount} in gallery`))}
+        ${row("RERA", chosen.map((p) => p.reraNumber ? `<b>${esc(p.reraNumber)}</b>` : esc(p.rera)))}
+        ${row("", chosen.map((p) => `<a class="btn btn-pink btn-sm" href="/project/${p.slug}/">View Project</a>`))}
+        </tbody></table></div>
+        <p class="sample-note" style="margin-top:10px">Details are as shared by Pinkwall Group. Images marked "Artist's Impression" are 3D renders. RERA numbers are shown only where verified — full details are on each project page.</p>`;
+      // Keep the URL shareable without a reload.
+      history.replaceState(null, "", `/compare/?p=${picks.join(",")}`);
+    }
+    picker.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pick]");
+      if (!b) return;
+      const slug = b.dataset.pick;
+      if (picks.includes(slug)) picks = picks.filter((x) => x !== slug);
+      else if (picks.length >= 3) { window.showToast?.("You can compare up to 3 projects — remove one first."); return; }
+      else picks = [...picks, slug];
+      writeCmps(picks);
+      render();
+    });
+    document.addEventListener("reos:picks", (e) => {
+      const next = (e.detail?.cmps || []).filter((s) => projectData.some((p) => p.slug === s)).slice(0, 3);
+      if (JSON.stringify(next) !== JSON.stringify(picks)) { picks = next; render(); }
+    });
+    render();
+  </script>
+</Base>

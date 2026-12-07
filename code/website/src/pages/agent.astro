@@ -1,0 +1,529 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Morning List" active="agent" description="Agent morning list — today's priority leads, overdue follow-ups and visits for the Pinkwall Group sales team.">
+  <section class="agent-hero" id="agentHero" aria-label="Today overview">
+    <div class="ah-top">
+      <div class="ah-left">
+        <p class="ah-date" id="heroDate">Today</p>
+        <h2 class="ah-greet" id="greetTitle">Good morning</h2>
+        <p class="ah-sub" id="greetSub">Your priority list for today.</p>
+      </div>
+      <div class="ah-ring-wrap">
+        <a class="ah-connect" href="/connect/" aria-label="Open Connect screen — setup">
+        <svg class="setup-ring" id="setupRing" viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="Setup progress">
+          <circle class="ring-track" cx="36" cy="36" r="30" fill="none" stroke-width="7" />
+          <circle class="ring-prog" id="setupRingProg" cx="36" cy="36" r="30" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" transform="rotate(-90 36 36)" />
+          <text class="ring-num" id="setupRingNum" x="36" y="41" text-anchor="middle" font-size="15" fill="#1a1918">0/2</text>
+        </svg></a>
+        <p class="ah-setup-text" id="heroSetupText">Setup: 0 of 2 complete · 2 pending</p>
+      </div>
+    </div>
+    <div class="ah-steps" id="heroSetupSteps"></div>
+    <div class="ah-acts">
+      <a class="ah-connect" href="/connect/">Open Connect screen →</a>
+    </div>
+  </section>
+
+  {/* Order of operations (founder addendum 6 Dec 22:45): today's action items
+      (summary counts + deadline alerts) sit on top, above quick-action tiles. */}
+  <div class="kpi-row" id="summaryStrip"></div>
+  <div id="deadlineBanner"></div>
+
+  <div class="qa-grid" id="quickActions" aria-label="Quick actions">
+    <a class="qa-tile" href="/crm/">
+      <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg></span>
+      <span class="qa-lab2">Open Lead Board</span>
+      <span class="qa-sub">All enquiries by stage</span>
+    </a>
+    <a class="qa-tile" href="/calendar/">
+      <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+      <span class="qa-lab2">Visits Calendar</span>
+      <span class="qa-sub">Booked site visits</span>
+    </a>
+    <a class="qa-tile" href="/book-visit/">
+      <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+      <span class="qa-lab2">Book a Visit</span>
+      <span class="qa-sub">New site visit booking</span>
+    </a>
+    <a class="qa-tile" href="/projects/">
+      <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>
+      <span class="qa-lab2">View Projects</span>
+      <span class="qa-sub">Customer project pages</span>
+    </a>
+    <a class="qa-tile" href="/emi-calculator/">
+      <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11"/><line x1="12" y1="11" x2="12" y2="11"/><line x1="16" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="8" y2="15"/><line x1="12" y1="15" x2="12" y2="15"/><line x1="16" y1="15" x2="16" y2="15"/></svg></span>
+      <span class="qa-lab2">EMI Calculator</span>
+      <span class="qa-sub">Monthly payment estimate</span>
+    </a>
+    <button class="qa-tile" id="copySiteBtn" type="button" data-copy-site aria-label="Copy website link">
+      <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+      <span class="qa-lab2">Share Website Link</span>
+      <span class="qa-sub">Copy link to share</span>
+    </button>
+  </div>
+
+  <div class="card first-guide" id="firstGuide" hidden>
+    <h2>Get your first enquiry</h2>
+    <p class="sample-note">Three simple steps. Enquiries appear here as soon as a buyer submits the website form.</p>
+    <div class="fg-steps">
+      <div class="fg-step">
+        <span class="fg-n">1</span>
+        <div class="fg-txt"><b>Share your website link</b><span>Send it to buyers on WhatsApp or social media.</span></div>
+        <button class="btn btn-pink btn-sm" type="button" data-copy-site aria-label="Copy website link">Copy link</button>
+      </div>
+      <div class="fg-step">
+        <span class="fg-n">2</span>
+        <div class="fg-txt"><b>Enquiry lands here instantly</b><span>It appears in the ranked Morning List below, hottest first.</span></div>
+      </div>
+      <div class="fg-step">
+        <span class="fg-n">3</span>
+        <div class="fg-txt"><b>Call within 1 hour</b><span>Fast first calls win site visits. Tap Call on the lead card.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="agent-workspace">
+    <div class="card ws-list">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2>Call these first today</h2>
+        <select id="agentPick" style="width:auto;min-height:44px;margin-left:auto" aria-label="Select agent"></select>
+      </div>
+      <p class="sample-note" style="margin-top:6px">Ranked for you — overdue follow-ups first, then the hottest leads. Tap a lead to see the full detail beside the list. This same list will reach the agent's WhatsApp every morning at 9 AM once auto-send is activated.</p>
+      <div class="list-tabs" id="listTabs" role="group" aria-label="Filter call list">
+        <button class="fchip on" type="button" data-tab="priority">Priority <span class="tab-cnt" data-tab-cnt="priority">0</span></button>
+        <button class="fchip" type="button" data-tab="overdue">Overdue <span class="tab-cnt" data-tab-cnt="overdue">0</span></button>
+        <button class="fchip" type="button" data-tab="hot">Hot <span class="tab-cnt" data-tab-cnt="hot">0</span></button>
+        <button class="fchip" type="button" data-tab="visits">Visits Today <span class="tab-cnt" data-tab-cnt="visits">0</span></button>
+      </div>
+      <div id="morningList" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
+        <div class="skel" style="height:72px"></div><div class="skel" style="height:72px"></div><div class="skel" style="height:72px"></div>
+      </div>
+    </div>
+
+    <div class="card ws-detail" aria-label="Lead detail">
+      <h2 style="margin-bottom:6px">Lead Detail</h2>
+      <div id="leadDetail"><div class="skel" style="height:140px"></div></div>
+    </div>
+
+    <div class="card ws-schedule">
+      <h2>Today's Schedule</h2>
+      <div id="todaySchedule"><div class="skel" style="height:48px;margin-top:10px"></div></div>
+      <div class="week-strip" id="weekStrip" aria-label="Visits this week"></div>
+      <p class="sample-note" style="margin-top:8px">Visits booked for the next 7 days — counts come straight from real bookings.</p>
+    </div>
+
+    <div class="card ws-upcoming">
+      <h2 style="margin-bottom:6px">Upcoming Visits</h2>
+      <div id="todayVisits"><div class="skel" style="height:56px"></div></div>
+    </div>
+
+    <div class="card ws-queue" id="queue">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2>WhatsApp Messages</h2>
+        <span class="chip chip-src" id="queueCount"></span>
+      </div>
+      <p class="sample-note" style="margin:6px 0 12px">The messages the system will send appear here — 60-second reply, visit reminders, follow-ups (stopped as soon as the customer replies). <b>Auto-send starts after WhatsApp activation (Meta approval)</b> — until then every message stays "Queued"; no fake "Sent" will ever be shown.</p>
+      <div id="msgQueue"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="morningBtn" type="button">Generate Morning Guide</button>
+      </div>
+    </div>
+
+    <div class="card ws-activity">
+      <details class="acc"><summary>Recent Activity</summary><div class="acc-body">
+      <div id="recentActivity"><div class="skel" style="height:56px"></div></div>
+      </div></details>
+    </div>
+  </div>
+  <style>#queue{scroll-margin-top:16px}</style>
+
+  <script>
+    import { loadState, saveState, scoreLead, morningList, isOverdue, sinceCallHours, customerReplied, featureOn, syncLatestEvent, attentionCount, firstDeadline, setupStatus } from "../scripts/store";
+    import { escapeHtml, timeAgo, initials, nextAction, istDayKey, istTodayISO, propertyLabel } from "../scripts/ui";
+    import { company } from "../data/projects";
+
+    const s = loadState();
+    const pick = document.getElementById("agentPick") as HTMLSelectElement;
+    pick.innerHTML = s.agents.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("") + `<option value="">All Agents</option>`;
+    pick.value = s.agents[0]?.id || "";
+
+    let activeTab = "priority";
+    let selectedId = "";
+
+    function bandChip(l: any) {
+      const { score, band } = scoreLead(l);
+      const cls = band === "HOT" ? "chip-hot" : band === "WARM" ? "chip-warm" : "chip-cold";
+      return `<span class="chip ${cls}">${score} · ${band}</span>`;
+    }
+    function avaTint(name: string): string {
+      let h = 0;
+      const n = String(name || "?");
+      for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+      return "ava-t" + (h % 5);
+    }
+    function avatarHTML(name: string, lg = false): string {
+      return `<span class="lead-ava ${avaTint(name)}${lg ? " lg" : ""}" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
+    }
+    function activeLeads(agentId?: string) {
+      return s.leads.filter((l) => l.stage !== "Lost" && l.stage !== "Booked" && (!agentId || l.agentId === agentId));
+    }
+    function tabCounts(agentId?: string) {
+      const active = activeLeads(agentId);
+      const todayKey = istTodayISO();
+      return {
+        priority: morningList(s, agentId).length,
+        overdue: active.filter((l) => isOverdue(l)).length,
+        hot: active.filter((l) => scoreLead(l).band === "HOT").length,
+        visits: active.filter((l) => l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === todayKey).length,
+      };
+    }
+    const LIST_CAP = 10;
+    function filteredList(agentId?: string): { list: any[]; total: number } {
+      const active = activeLeads(agentId);
+      const todayKey = istTodayISO();
+      let all: any[] = [];
+      if (activeTab === "priority") all = morningList(s, agentId);
+      else if (activeTab === "overdue") all = active.filter((l) => isOverdue(l)).sort((a, b) => sinceCallHours(b) - sinceCallHours(a));
+      else if (activeTab === "hot") all = active.filter((l) => scoreLead(l).band === "HOT").sort((a, b) => scoreLead(b).score - scoreLead(a).score);
+      else if (activeTab === "visits") all = active.filter((l) => l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === todayKey).sort((a, b) => +new Date(a.visitAt!) - +new Date(b.visitAt!));
+      return { list: all.slice(0, LIST_CAP), total: all.length };
+    }
+
+    const KIND_LABEL: Record<string, string> = {
+      "auto-reply": "60-sec reply", "reminder-24h": "Visit reminder (24h before)", "reminder-2h": "Visit reminder (2h before)",
+      "noshow-rebook": "No-show re-book", "drip": "Follow-up", "morning-guide": "Morning Guide",
+    };
+    function statusChip(m: any) {
+      if (m.status === "sent") return `<span class="chip chip-green">Sent ✓</span>`;
+      if (m.status === "paused") return `<span class="chip chip-warm">PAUSED — customer replied</span>`;
+      if (m.status === "cancelled") return `<span class="chip chip-grey">Stopped</span>`;
+      return `<span class="chip chip-src">Queued · ${new Date(m.scheduledFor).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}</span>`;
+    }
+
+    const EV_COLOR: Record<string, string> = { call: "#0e7c6b", visit: "#2e7d32", reply: "#c9a227", stage: "#d81b60", note: "#6b5d5a", enquiry: "#d81b60", created: "#d81b60", message: "#6b5d5a", system: "#6b5d5a" };
+    function renderActivity() {
+      const el = document.getElementById("recentActivity")!;
+      const activity = s.leads.flatMap((l) => l.events.map((e) => ({ ...e, leadName: l.name, leadId: l.id })))
+        .sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 6);
+      el.innerHTML = activity.length
+        ? activity.map((e) => `<a href="/crm/?lead=${e.leadId}" aria-label="Open ${escapeHtml(e.leadName)}'s profile" style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #faf0f1"><span style="width:9px;height:9px;border-radius:50%;background:${EV_COLOR[e.type] || "#6b5d5a"};margin-top:5px;flex:none"></span><span style="flex:1;min-width:0;font-size:13.5px"><b>${escapeHtml(e.leadName)}</b> — ${escapeHtml(e.text)}</span><span style="font-size:12px;color:var(--grey-soft);white-space:nowrap">${timeAgo(e.at)}</span></a>`).join("")
+        : `<p class="empty">No activity yet — enquiries, calls and visits will appear here as they happen.</p>`;
+    }
+
+    function renderDetail() {
+      const el = document.getElementById("leadDetail")!;
+      if (!featureOn(s, "morningGuide")) {
+        el.innerHTML = `<p class="empty">The Morning Guide feature is currently OFF (turn it ON from the Features screen).</p>`;
+        return;
+      }
+      const l = s.leads.find((x) => x.id === selectedId);
+      if (!l) {
+        el.innerHTML = s.leads.length === 0
+          ? `<div class="empty-rich" style="padding:20px 12px"><h2>Select a lead…</h2><p>Your first enquiry will appear in the call list. Tap it here to see the full picture — phone, budget, next action and history.</p></div>`
+          : `<div class="empty-rich" style="padding:20px 12px"><h2>Select a lead…</h2><p>Tap any lead in the call list or today's schedule to see the full detail here.</p></div>`;
+        return;
+      }
+      const na = nextAction(l);
+      const phoneDigits = String(l.phone).replace(/\D/g, "");
+      const waNum = s.settings.waNumber || company.waNumber;
+      const waHref = `https://wa.me/${waNum}?text=${encodeURIComponent(`Hello ${l.name.split(" ")[0]}, this is Pinkwall Group.`)}`;
+      const visitTxt = l.visitAt
+        ? `${new Date(l.visitAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${l.visitStatus || "booked"}`
+        : "No visit booked";
+      const lastCallTxt = l.lastCallAt ? `${timeAgo(l.lastCallAt)} (${l.callCount} call${l.callCount === 1 ? "" : "s"})` : "Not called yet";
+      const events = [...l.events].reverse().slice(0, 5);
+      el.innerHTML = `
+        <div class="detail-head">
+          ${avatarHTML(l.name, true)}
+          <div class="dh-txt">
+            <div class="dh-name">${escapeHtml(l.name)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${bandChip(l)}<span class="chip chip-pink">${escapeHtml(l.stage)}</span><span class="chip chip-src">${escapeHtml(l.source)}</span></div>
+          </div>
+        </div>
+        <p class="next-line tone-${na.tone}" style="margin-top:10px"><span class="dot" style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block"></span> Next: ${escapeHtml(na.label)}</p>
+        <div class="detail-rows">
+          <div class="drow"><span class="dk">Phone</span><span class="dv">+91 ${escapeHtml(l.phone)}</span></div>
+          <div class="drow"><span class="dk">Project</span><span class="dv">${escapeHtml(propertyLabel(l.property) || "—")}</span></div>
+          <div class="drow"><span class="dk">Budget</span><span class="dv">${escapeHtml(l.budget || "Not shared")}</span></div>
+          <div class="drow"><span class="dk">Buying timeline</span><span class="dv">${escapeHtml(l.timeline || "Not shared")}</span></div>
+          <div class="drow"><span class="dk">Visit</span><span class="dv">${escapeHtml(visitTxt)}</span></div>
+          <div class="drow"><span class="dk">Last call</span><span class="dv">${escapeHtml(lastCallTxt)}</span></div>
+          <div class="drow"><span class="dk">Enquiry</span><span class="dv">${escapeHtml(timeAgo(l.createdAt))}</span></div>
+        </div>
+        ${events.length ? `<p class="label" style="margin-top:14px">Recent history</p>
+        <div class="detail-timeline">${events.map((e) => `<div class="dt-ev"><span class="dt-dot" style="background:${EV_COLOR[e.type] || "#6b5d5a"}"></span><span style="flex:1;min-width:0">${escapeHtml(e.text)}</span><span class="dt-when">${escapeHtml(timeAgo(e.at))}</span></div>`).join("")}</div>` : ""}
+        <div class="detail-acts">
+          <a class="btn btn-pink btn-sm" href="tel:+91${phoneDigits}" aria-label="Call ${escapeHtml(l.name)}">Call</a>
+          <a class="btn btn-wa btn-sm" href="${waHref}" target="_blank" rel="noopener" aria-label="WhatsApp ${escapeHtml(l.name)}">WhatsApp</a>
+          ${l.replied ? '<span class="chip chip-green" style="align-self:center">Replied ✓</span>' : `<button type="button" class="btn btn-ghost btn-sm" data-detail-replied="${l.id}">Mark Replied</button>`}
+          <a class="btn btn-ghost btn-sm" href="/crm/?lead=${l.id}">Open full file</a>
+        </div>`;
+    }
+
+    function selectLead(id: string) {
+      selectedId = id;
+      document.querySelectorAll<HTMLElement>("[data-select]").forEach((row) => {
+        row.classList.toggle("selected", row.dataset.select === id);
+      });
+      renderDetail();
+    }
+
+    function renderList() {
+      const agentId = pick.value || undefined;
+      const counts = tabCounts(agentId);
+      document.querySelectorAll<HTMLElement>("[data-tab-cnt]").forEach((el) => {
+        const k = el.dataset.tabCnt as keyof typeof counts;
+        el.textContent = String(counts[k] ?? 0);
+      });
+      document.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === activeTab));
+      const el = document.getElementById("morningList")!;
+      if (!featureOn(s, "morningGuide")) {
+        el.innerHTML = `<p class="empty">The Morning Guide feature is currently OFF (turn it ON from the Features screen).</p>`;
+        return;
+      }
+      if (s.leads.length === 0) {
+        el.innerHTML = `<div class="empty-rich"><div class="ic-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></div><h2>No leads yet</h2><p>Enquiries from the website will appear here, ranked — overdue first, then hottest. Your morning call list builds itself.</p></div>`;
+        return;
+      }
+      const { list, total } = filteredList(agentId);
+      if (!list.length) {
+        const msg: Record<string, string> = {
+          priority: "No active leads to call — every lead is booked or closed.",
+          overdue: "No overdue leads — all caught up.",
+          hot: "No hot leads right now.",
+          visits: "No visits booked for today.",
+        };
+        el.innerHTML = `<div class="empty-rich" style="padding:20px 12px"><h2>${escapeHtml(msg[activeTab] || "Nothing here.")}</h2><p>Try another tab above — the counts show where the work is.</p></div>`;
+        return;
+      }
+      el.innerHTML = list.map((l, i) => {
+        const na = nextAction(l);
+        const hot = scoreLead(l).band === "HOT";
+        return `
+        <div class="morning-row selectable ${isOverdue(l) ? "overdue" : ""} ${l.id === selectedId ? "selected" : ""}" data-select="${l.id}" tabindex="0" aria-label="Select ${escapeHtml(l.name)}">
+          <span class="rank-num ${hot ? "hot" : ""}" aria-label="Priority ${i + 1}">${i + 1}</span>
+          ${avatarHTML(l.name)}
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${escapeHtml(l.name)}</b>${bandChip(l)}</div>
+            <div style="font-size:13px;color:var(--grey)">+91 ${escapeHtml(l.phone)} · ${escapeHtml(l.budget || "Budget not shared")} · ${escapeHtml(propertyLabel(l.property) || "—")} · ${timeAgo(l.createdAt)}</div>
+            <div class="next-line tone-${na.tone}" style="margin-top:2px;font-size:12.5px"><span class="dot" style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block"></span>${escapeHtml(na.label)}${isOverdue(l) ? ` · no call for ${Math.floor(sinceCallHours(l))}h` : ""}</div>
+          </div>
+          <div class="morning-acts" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            <a class="btn btn-pink btn-sm" href="tel:+91${String(l.phone).replace(/\D/g, "")}" aria-label="Call ${escapeHtml(l.name)}">Call</a>
+            ${l.replied ? '<span class="chip chip-green">Replied ✓</span>' : `<button type="button" class="btn btn-ghost btn-sm" data-replied="${l.id}">Mark Replied</button>`}
+            <a class="btn btn-ghost btn-sm" href="/crm/?lead=${l.id}">File</a>
+          </div>
+        </div>`;
+      }).join("") + (total > list.length ? `<p class="sample-note" style="text-align:center">Showing first ${list.length} of ${total} — open the Lead Board for all.</p>` : "");
+    }
+
+    function render() {
+      const agentId = pick.value || undefined;
+      const list = morningList(s, agentId);
+      // Default selection: first priority lead (kept across renders while it exists).
+      if (!selectedId || !s.leads.some((l) => l.id === selectedId)) selectedId = list[0]?.id || "";
+      // Greeting + today's summary (IST)
+      const istHour = Number(new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hour12: false }));
+      const greet = istHour < 12 ? "Good morning" : istHour < 17 ? "Good afternoon" : "Good evening";
+      document.getElementById("greetTitle")!.textContent = greet;
+      // Hero date — full IST date computed live, never hardcoded.
+      document.getElementById("heroDate")!.textContent = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      // Hero setup ring — real state via setupStatus (same helper as the App setup pill).
+      const setup = setupStatus(s);
+      const RING_C = 2 * Math.PI * 30;
+      const prog = document.getElementById("setupRingProg") as unknown as SVGCircleElement;
+      prog.setAttribute("stroke-dasharray", String(RING_C));
+      prog.setAttribute("stroke-dashoffset", String(RING_C * (1 - setup.completed / setup.total)));
+      document.getElementById("setupRingNum")!.textContent = `${setup.completed}/${setup.total}`;
+      document.getElementById("heroSetupText")!.textContent = `Setup: ${setup.completed} of ${setup.total} complete · ${setup.pending} pending`;
+      document.getElementById("heroSetupSteps")!.innerHTML = setup.steps.map((step) =>
+        `<span class="ah-step ${step.done ? "done" : "pending"}"><span class="ah-dot" aria-hidden="true"></span>${escapeHtml(step.label)}<span class="ah-state">${step.done ? "Done" : "Pending"}</span></span>`
+      ).join("");
+      // First-enquiry guide: zero leads only — hides the moment a real enquiry exists.
+      document.getElementById("firstGuide")!.hidden = s.leads.length !== 0;
+      // KPI cards: today's workload at a glance (overdue / hot / visits today / active)
+      const active = s.leads.filter((l) => l.stage !== "Lost" && l.stage !== "Booked" && (!agentId || l.agentId === agentId));
+      const overdueN = active.filter((l) => isOverdue(l)).length;
+      const hotN = active.filter((l) => scoreLead(l).band === "HOT").length;
+      const todayKey = istTodayISO();
+      const visitsToday = active.filter((l) => l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === todayKey).length;
+      const attn = attentionCount(s);
+      document.getElementById("greetSub")!.textContent = s.leads.length
+        ? (attn.total
+            ? `${attn.total} thing${attn.total === 1 ? "" : "s"} need${attn.total === 1 ? "s" : ""} your attention — ${overdueN} overdue call${overdueN === 1 ? "" : "s"} · ${visitsToday} visit${visitsToday === 1 ? "" : "s"} today · ${hotN} hot lead${hotN === 1 ? "" : "s"}`
+            : `All caught up — nothing needs attention right now · ${hotN} hot lead${hotN === 1 ? "" : "s"}`)
+        : "Your pipeline is ready — the first enquiry will land here.";
+      // First-deadline warning (real data only; nothing urgent = no banner)
+      const fd = firstDeadline(s);
+      const banner = document.getElementById("deadlineBanner")!;
+      if (fd?.kind === "overdue") {
+        banner.innerHTML = `<div class="deadline-banner danger" role="alert"><span class="db-ic">⏰</span><span><b>First deadline:</b> ${escapeHtml(fd.name)} has been waiting <b>${fd.waitingHours}h</b> for a call — call first.</span><a class="btn btn-pink btn-sm" href="/crm/?lead=${fd.leadId}">Open File</a></div>`;
+      } else if (fd?.kind === "visit") {
+        banner.innerHTML = `<div class="deadline-banner" role="status"><span class="db-ic">📍</span><span><b>First visit today:</b> ${escapeHtml(fd.name)} at <b>${new Date(fd.atISO).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}</b>.</span><a class="btn btn-ghost btn-sm" href="/calendar/">Visits</a></div>`;
+      } else {
+        banner.innerHTML = "";
+      }
+      // 14-day enquiry sparkline (real createdAt counts, same pattern as Owner dashboard)
+      const dayKeys: string[] = [];
+      for (let i = 13; i >= 0; i--) dayKeys.push(istDayKey(new Date(Date.now() - i * 86400000).toISOString()));
+      const perDay = dayKeys.map((k) => s.leads.filter((l) => istDayKey(l.createdAt) === k).length);
+      const maxDay = Math.max(1, ...perDay);
+      const sparkPts = perDay.map((v, i) => `${(i / 13) * 100},${26 - (v / maxDay) * 22}`).join(" ");
+      // Real delta: enquiries last 7 days vs the 7 before (never invented)
+      const last7 = perDay.slice(7).reduce((a, b) => a + b, 0);
+      const prev7 = perDay.slice(0, 7).reduce((a, b) => a + b, 0);
+      const delta = last7 - prev7;
+      const deltaHTML = last7 + prev7 === 0 ? "" : `<div class="delta ${delta > 0 ? "delta-up" : delta < 0 ? "delta-down" : "delta-flat"}">${delta > 0 ? "▲ " + delta : delta < 0 ? "▼ " + Math.abs(delta) : "= same"} vs last week</div>`;
+      const nextVisit = active.filter((l) => l.visitAt && l.visitStatus === "booked" && new Date(l.visitAt).getTime() > Date.now())
+        .sort((a, b) => +new Date(a.visitAt!) - +new Date(b.visitAt!))[0];
+      const zeroLeads = s.leads.length === 0;
+      document.getElementById("summaryStrip")!.innerHTML = `
+        <a class="card kpi kpi-link" href="/crm/?f=overdue" aria-label="See overdue calls"><div class="num" style="color:${overdueN ? "var(--red)" : "var(--green)"}" data-count="${overdueN}">${overdueN}</div><div class="sub">Overdue Calls</div><div class="sub" style="margin-top:2px">${overdueN ? "call these first" : zeroLeads ? "no calls due yet" : "all caught up"}</div></a>
+        <a class="card kpi kpi-link" href="/crm/?f=hot" aria-label="See hot leads"><div class="num" data-count="${hotN}">${hotN}</div><div class="sub">Hot Leads</div><div class="sub" style="margin-top:2px">${active.length === 0 ? "first enquiry will appear here" : `of ${active.length} active`}</div></a>
+        <a class="card kpi kpi-link" href="/calendar/" aria-label="See today's visits"><div class="num" data-count="${visitsToday}">${visitsToday}</div><div class="sub">Visits Today</div><div class="sub" style="margin-top:2px">${nextVisit ? "next: " + new Date(nextVisit.visitAt!).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) : zeroLeads ? "first booking will appear here" : "none booked"}</div></a>
+        <a class="card kpi kpi-link" href="/crm/" aria-label="See active leads"><div class="num" data-count="${active.length}">${active.length}</div><div class="sub">Active Leads</div>${deltaHTML}</a>`;
+
+      renderList();
+      renderDetail();
+      // Today's schedule (Havenly pattern — real bookings only, time-ordered)
+      const sched = document.getElementById("todaySchedule")!;
+      const todays = s.leads.filter((l) => l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === todayKey && (!agentId || l.agentId === agentId))
+        .sort((a, b) => +new Date(a.visitAt!) - +new Date(b.visitAt!));
+      sched.innerHTML = todays.length
+        ? todays.map((l) => `<div class="sched-row selectable ${l.id === selectedId ? "selected" : ""}" data-select="${l.id}" tabindex="0" aria-label="Select ${escapeHtml(l.name)}"><span class="sched-time">${new Date(l.visitAt!).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}</span>${avatarHTML(l.name)}<span style="flex:1;min-width:0"><b>${escapeHtml(l.name)}</b><br><span style="font-size:13px;color:var(--grey)">${escapeHtml(propertyLabel(l.property) || "Site visit")}</span></span><a class="tap-link" href="tel:+91${escapeHtml(l.phone)}" style="font-weight:600;color:var(--pink-dark)">Call</a></div>`).join("")
+        : `<div class="sched-empty"><div class="se-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><h3>No visits today</h3><p>New bookings will appear here with time and call button. Book the first site visit when a buyer is ready.</p><a class="btn btn-pink btn-sm" href="/book-visit/">Book a Site Visit</a></div>`;
+      // Week strip: next 7 days, real booked-visit counts
+      const ws = document.getElementById("weekStrip")!;
+      ws.innerHTML = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(Date.now() + i * 86400000);
+        const key = istDayKey(d.toISOString());
+        const n = s.leads.filter((l) => l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === key && (!agentId || l.agentId === agentId)).length;
+        return `<a class="wd ${i === 0 ? "today" : ""}" href="/calendar/" aria-label="See visits calendar"><div class="wd-d">${d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short" })}</div><div class="wd-n">${d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric" })}</div><div class="wd-c">${n ? `${n} visit${n === 1 ? "" : "s"}` : "—"}</div></a>`;
+      }).join("");
+      // Today's visits
+      const tv = document.getElementById("todayVisits")!;
+      const upcoming = s.leads.filter((l) => l.visitAt && l.visitStatus === "booked" && new Date(l.visitAt).getTime() > Date.now() && (!agentId || l.agentId === agentId)).sort((a, b) => +new Date(a.visitAt!) - +new Date(b.visitAt!));
+      tv.innerHTML = upcoming.length
+        ? upcoming.slice(0, 5).map((l) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #faf0f1"><a href="/crm/?lead=${l.id}" aria-label="Open ${escapeHtml(l.name)}'s profile" style="flex:1;min-width:0"><b>${escapeHtml(l.name)}</b><br><span style="font-size:13px;color:var(--grey)">${escapeHtml(propertyLabel(l.property))}</span></a><span style="text-align:right"><span style="font-weight:700">${new Date(l.visitAt!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span><br><a class="tap-link" href="tel:+91${escapeHtml(l.phone)}" style="font-size:13px;font-weight:600;color:var(--pink-dark)">Call</a></span></div>`).join("")
+        : `<p class="empty">No upcoming visits — bookings from the website will appear here.</p>`;
+      renderQueue();
+      renderActivity();
+    }
+
+    function renderQueue() {
+      const q = document.getElementById("msgQueue")!;
+      const queued = s.simQueue.filter((m) => m.status === "queued").length;
+      const countEl = document.getElementById("queueCount")!;
+      countEl.textContent = queued ? `${queued} waiting to send` : "nothing waiting";
+      const items = [...s.simQueue].sort((a, b) => +new Date(a.scheduledFor) - +new Date(b.scheduledFor)).slice(0, 10);
+      q.innerHTML = items.length
+        ? items.map((m) => {
+            const lead = s.leads.find((l) => l.id === m.leadId);
+            return `<div style="padding:10px 0;border-bottom:1px solid #faf0f1">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+                <span style="font-size:13px">${lead ? `<a href="/crm/?lead=${lead.id}" aria-label="Open ${escapeHtml(lead.name)}'s profile"><b>${escapeHtml(lead.name)}</b></a>` : "<b>—</b>"} · ${escapeHtml(KIND_LABEL[m.kind] || m.kind)}</span>${statusChip(m)}
+              </div>
+              <p style="font-size:13px;color:var(--grey);margin-top:4px">${escapeHtml(m.text.slice(0, 110))}${m.text.length > 110 ? "…" : ""}</p>
+            </div>`;
+          }).join("")
+        : `<p class="empty">No messages in the queue yet. The 60-second reply will appear here as soon as a website enquiry arrives.</p>`;
+    }
+
+    function markRepliedById(id: string) {
+      const target = s.leads.find((l) => l.id === id);
+      if (!target || target.replied) return;
+      customerReplied(s, target);
+      saveState(s);
+      syncLatestEvent(s, target);
+      render();
+      (window as any).showToast?.(`${target.name.split(" ")[0]} marked as replied — follow-ups stopped ✓`);
+    }
+    // Row selection (Morning List + Today's Schedule) — buttons/links inside rows keep their own action.
+    function wireSelect(containerId: string) {
+      const box = document.getElementById(containerId)!;
+      box.addEventListener("click", (e) => {
+        const t = e.target as HTMLElement;
+        if (t.closest("a, button")) return;
+        const row = t.closest<HTMLElement>("[data-select]");
+        if (row?.dataset.select) selectLead(row.dataset.select);
+      });
+      box.addEventListener("keydown", (e) => {
+        const t = e.target as HTMLElement;
+        const row = t.closest<HTMLElement>("[data-select]");
+        if (!row || t.closest("a, button")) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          if (row.dataset.select) selectLead(row.dataset.select);
+        }
+      });
+    }
+    wireSelect("morningList");
+    wireSelect("todaySchedule");
+    // List tabs — filtering re-renders the list only (detail panel untouched).
+    document.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+      activeTab = b.dataset.tab || "priority";
+      renderList();
+    }));
+    // Per-lead "Mark Replied" — pauses follow-ups for exactly that lead (never a guessed one).
+    document.getElementById("morningList")!.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-replied]");
+      if (!btn?.dataset.replied) return;
+      markRepliedById(btn.dataset.replied);
+    });
+    document.getElementById("leadDetail")!.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detail-replied]");
+      if (!btn?.dataset.detailReplied) return;
+      markRepliedById(btn.dataset.detailReplied);
+    });
+    document.getElementById("morningBtn")!.addEventListener("click", () => {
+      const list = morningList(s, pick.value || undefined);
+      const agent = s.agents.find((a) => a.id === pick.value);
+      const names = list.slice(0, 3).map((l) => `${l.name.split(" ")[0]} (${scoreLead(l).band})`).join(", ");
+      s.simQueue.unshift({
+        id: "msg-" + Math.random().toString(36).slice(2, 8),
+        leadId: list[0]?.id || "",
+        kind: "morning-guide",
+        text: `Morning guide ${agent ? "— " + agent.name.split(" ")[0] : ""}: Call these first today — ${names || "no leads yet"}.`,
+        scheduledFor: new Date().toISOString(),
+        status: "queued",
+        createdAt: new Date().toISOString(),
+      });
+      saveState(s);
+      renderQueue();
+      (window as any).showToast?.("Morning Guide generated — in the queue ✓");
+    });
+    // Share Website Link — real clipboard copy with an honest fallback (never a dead button).
+    async function copySiteLink() {
+      const url = location.origin + "/";
+      const toast = (m: string) => (window as any).showToast?.(m);
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          toast("Website link copied ✓");
+          return;
+        }
+        throw new Error("clipboard unavailable");
+      } catch {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, url.length);
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          toast(ok ? "Website link copied ✓" : `Website link: ${url}`);
+        } catch {
+          toast(`Website link: ${url}`);
+        }
+      }
+    }
+    document.querySelectorAll("[data-copy-site]").forEach((b) => b.addEventListener("click", copySiteLink));
+    pick.addEventListener("change", render);
+    render();
+  </script>
+</App>

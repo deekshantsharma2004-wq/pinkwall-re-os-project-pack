@@ -1,0 +1,28 @@
+---
+import Base from "../layouts/Base.astro";
+const faqs = [
+  { q: "Where can I see the property price?", a: "Every project's price is 'Price on Request' — our team will share the exact rate. We do not publish estimated numbers on the website, so you never get wrong information. Send an enquiry or call us, and you will get the price right away." },
+  { q: "How do I book a site visit?", a: "Use the 'Book a Visit' page on this website to pick a day and time. You will receive an instant confirmation, and a reminder before your visit. There is no charge." },
+  { q: "Where can I check the RERA number?", a: "The RERA number is shown on each project page where available. Where the number is yet to be confirmed, it is stated clearly. You can also verify the number on the RERA Authority website." },
+  { q: "Are the photos real or computer-generated?", a: "Both, and every image is labelled honestly. Computer-generated views carry an \u201CArtist's Impression (3D Render)\u201D label; photographs show the actual site as shared by Pinkwall Group, and layout plans are marked as layout plans. We will never present a render as a real photo." },
+  { q: "Will you help with loans/EMI?", a: "The EMI calculator gives you an estimate of your monthly instalment. The actual loan process happens with the bank — our team will guide you through the steps." },
+  { q: "Where will my number be used?", a: "Only for your enquiry — to share property details over call/WhatsApp. No messages without your permission. Details are on the Privacy page." },
+  { q: "Where is the office?", a: "Pinkwall House, 212, Oriental Arcade, Opp. Akshaypatra Mandir, Mahal Road, Jagatpura, Jaipur. Call: 92512 20418." },
+];
+---
+<Base title="Frequently Asked Questions (FAQ)" description="Answers to common questions about Pinkwall Group projects, pricing, site visits, RERA and EMI." stickyBar={true}>
+  <section class="section" style="padding-top:32px">
+    <div class="wrap" style="max-width:760px">
+      <p class="kicker">FAQ</p>
+      <h1 class="sec-title serif">Frequently Asked Questions</h1>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:24px">
+        {faqs.map((f) => (
+          <details class="card" style="padding:18px 20px">
+            <summary style="font-weight:700;cursor:pointer;font-size:16px;min-height:44px;display:flex;align-items:center">{f.q}</summary>
+            <p style="color:var(--grey);margin-top:8px">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>

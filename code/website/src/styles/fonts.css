@@ -1,0 +1,3 @@
+/* Self-hosted fonts (woff2 from Google Fonts, OFL licence) — no external dependency. */
+@font-face{font-family:'Jost';src:url('/fonts/Jost-var.woff2') format('woff2');font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:'Playfair Display';src:url('/fonts/PlayfairDisplay-var.woff2') format('woff2');font-weight:500 700;font-style:normal;font-display:swap}

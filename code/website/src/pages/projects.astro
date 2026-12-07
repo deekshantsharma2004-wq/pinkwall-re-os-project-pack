@@ -1,0 +1,45 @@
+---
+import Base from "../layouts/Base.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+import { projects } from "../data/projects";
+const filters = [
+  { key: "all", label: "All" },
+  { key: "plots", label: "Plots" },
+  { key: "villas", label: "Villas" },
+  { key: "farm", label: "Farm Plots" },
+];
+---
+<Base title="All Projects" description="Pinkwall Group's 7 projects — plots, villas and farm plots across Jaipur's Tonk Road, Sikar Road, Ring Road and Ajmer Road corridors." stickyBar={true}>
+  <section class="section" style="padding-top:32px">
+    <div class="wrap">
+      <p class="kicker">Pinkwall Group</p>
+      <h1 class="sec-title serif">Our Projects</h1>
+      <p class="sec-sub">Every project's details in one place. Pricing is "Price on Request" — our team will share the exact rate; we do not publish estimated numbers.</p>
+      <div class="filter-row" role="tablist" aria-label="Project type filter" style="margin-top:20px">
+        {filters.map((f, i) => <button class={`fchip ${i === 0 ? "on" : ""}`} data-filter={f.key} type="button">{f.label}</button>)}
+      </div>
+      <div class="grid-projects" id="projectGrid">
+        {projects.map((p) => <ProjectCard p={p} />)}
+      </div>
+      <p class="empty" id="noResults" style="display:none">No projects of this type found.</p>
+    </div>
+  </section>
+  <script>
+    const chips = document.querySelectorAll<HTMLElement>("[data-filter]");
+    const cards = document.querySelectorAll<HTMLElement>("#projectGrid [data-category]");
+    const empty = document.getElementById("noResults");
+    chips.forEach((c) =>
+      c.addEventListener("click", () => {
+        chips.forEach((x) => x.classList.toggle("on", x === c));
+        const f = c.dataset.filter;
+        let shown = 0;
+        cards.forEach((card) => {
+          const show = f === "all" || card.dataset.category === f;
+          card.style.display = show ? "" : "none";
+          if (show) shown++;
+        });
+        if (empty) empty.style.display = shown ? "none" : "block";
+      })
+    );
+  </script>
+</Base>

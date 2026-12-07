@@ -1,0 +1,13 @@
+import puppeteer from "puppeteer-core";
+const CHROME = "/home/hatch/.cache/puppeteer/chrome/linux-157.0.8103.78/chrome-linux64/chrome";
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--disable-gpu"] });
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto("http://localhost:8821/project/vedic-villa/", { waitUntil: "networkidle0" });
+const dims = await page.evaluate(() => [...document.querySelectorAll(".gallery img")].map((i) => ({ w: i.clientWidth, h: i.clientHeight })));
+console.log("gallery img sizes:", JSON.stringify(dims));
+const el = await page.$(".gallery");
+await el.scrollIntoView();
+await new Promise((r) => setTimeout(r, 400));
+await page.screenshot({ path: "../qc/gallery-check-mobile.png" });
+await browser.close();

@@ -1,0 +1,181 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Reports" active="reports" description="Weekly and monthly business reports — enquiries, visits, bookings, speed, agents and money control, from real CRM data.">
+  <div id="repRoot"><div class="kpi-row"><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div></div></div>
+  <style>
+    .bench-line{font-size:12px;color:var(--grey-soft);margin-top:2px}
+    .money-num{font-variant-numeric:tabular-nums;font-weight:700}
+    .delta-up{color:var(--green);font-weight:700}.delta-down{color:var(--red);font-weight:700}.delta-flat{color:var(--grey-soft)}
+    @media print{.seg,.no-print{display:none!important}}
+  </style>
+  <script>
+
+      function wrapTables(root: ParentNode) {
+        root.querySelectorAll("table").forEach((tb) => {
+          if (tb.parentElement?.classList.contains("table-scroll")) return;
+          const d = document.createElement("div"); d.className = "table-scroll";
+          tb.parentNode?.insertBefore(d, tb); d.appendChild(tb);
+        });
+      }    import { loadState, weeklyReport, monthlyReport, moneyControl, benchmarkForSource, BENCHMARKS, featureOn } from "../scripts/store";
+    import { escapeHtml, fmtINR, propertyLabel } from "../scripts/ui";
+
+    const s = loadState();
+    const root = document.getElementById("repRoot")!;
+    let mode: "week" | "month" = "week";
+    let offset = 0;
+
+    if (!featureOn(s, "reports")) {
+      root.innerHTML = `<div class="card empty">The Dashboard/Reports feature is currently OFF (turn it ON from the Features screen). Your data is safe.</div>`;
+    } else {
+      const delta = (cur: number, prev: number) => cur > prev ? `<span class="delta-up">▲ ${cur - prev}</span>` : cur < prev ? `<span class="delta-down">▼ ${prev - cur}</span>` : `<span class="delta-flat">= same</span>`;
+      const moneyTxt = (v: number | null, spend: number) => v !== null ? fmtINR(v) : (spend > 0 ? "—" : "Spend not entered");
+      const pctTxt = (v: number | null) => v === null ? "—" : v + "%";
+
+      const render = () => {
+        const now = Date.now();
+        const r: any = mode === "week" ? weeklyReport(s, now, offset) : monthlyReport(s, now, offset);
+        const h = r.headline;
+        const mc = mode === "month" ? r.money : moneyControl(s, now);
+        const asOf = new Date(now).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        const funnelMax = Math.max(1, r.funnel[0]?.count || 0);
+
+        root.innerHTML = `
+        <div class="greet-head">
+          <div>
+            <h2>${mode === "week" ? "Weekly Report" : "Monthly Report"}</h2>
+            <p class="greet-sub">${escapeHtml(r.range.label)} (IST) · data as of ${asOf} IST · every number below is real CRM data — zeros are honest zeros.</p>
+          </div>
+          <div class="greet-acts no-print">
+            <div class="seg" role="group" aria-label="Report period">
+              <button type="button" data-mode="week" class="${mode === "week" ? "on" : ""}">Weekly</button>
+              <button type="button" data-mode="month" class="${mode === "month" ? "on" : ""}">Monthly</button>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" id="repPrev">← Previous</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="repNext" ${offset >= 0 ? "disabled" : ""}>Next →</button>
+            <button class="btn btn-pink btn-sm btn-cta" type="button" id="repPrint">Print Report / PDF</button>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <a class="card kpi kpi-link" href="/crm/" aria-label="Open lead board"><div class="num" data-count="${h.leads}">${h.leads}</div><div class="sub">New enquiries</div><div class="sub" style="margin-top:2px">${delta(h.leads, h.prevLeads)} vs previous ${mode}</div></a>
+          <a class="card kpi kpi-link" href="/calendar/" aria-label="Open visits calendar"><div class="num" data-count="${h.visitsDone}">${h.visitsDone}</div><div class="sub">Visits done</div><div class="sub" style="margin-top:2px">${delta(h.visitsDone, h.prevVisitsDone)} vs previous ${mode}</div></a>
+          <a class="card kpi kpi-link" href="/crm/?stage=Booked" aria-label="See booked clients"><div class="num" data-count="${h.bookings}">${h.bookings}</div><div class="sub">Bookings</div><div class="sub" style="margin-top:2px">${delta(h.bookings, h.prevBookings)} vs previous ${mode}</div></a>
+          <a class="card kpi kpi-link" href="/integrations/#cplCard" aria-label="Open CPL board"><div class="num">${moneyTxt(h.cpl, h.spend)}</div><div class="sub">Cost per enquiry</div><div class="sub" style="margin-top:2px">Spend entered: ${h.spend ? fmtINR(h.spend) : "none yet"}</div></a>
+        </div>
+
+        <div class="card" style="padding:20px;margin-top:16px">
+          <h2 style="font-size:17px;margin-bottom:10px">Leads by Source</h2>
+          ${r.sources.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Source</th><th style="text-align:right">Leads</th><th style="text-align:right">Share</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">Prev ${mode} leads</th></tr></thead><tbody>
+          ${r.sources.map((x: any) => `<tr><td><a href="/crm/?source=${encodeURIComponent(x.source)}" aria-label="See ${escapeHtml(x.source)} leads"><b>${escapeHtml(x.source)}</b></a>${x.leads < 10 ? `<div class="bench-line">Small numbers — do not read a trend yet</div>` : ""}</td><td style="text-align:right" class="money-num">${x.leads}</td><td style="text-align:right">${h.leads ? Math.round((x.leads / h.leads) * 100) : 0}%</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td><td style="text-align:right">${x.prevLeads}</td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="sample-note" style="margin-top:8px">${r.repeatEnquiries} repeat enquiries were merged into existing leads (first source kept) — so source counts never double-count the same person.</p>`
+          : `<p class="sample-note">No enquiries in this period yet — sources will appear here as leads arrive.</p>`}
+        </div>
+
+        <div style="display:grid;gap:16px;margin-top:16px" class="rep-grid">
+          <div class="card" style="padding:20px">
+            <h2 style="font-size:17px;margin-bottom:6px">Funnel — how far enquiries reached</h2>
+            <p class="sample-note" style="margin-bottom:10px">Counted from stage history (a lead that reached a step counts even if it later closed). % = share of the step above, always with the count.</p>
+            <div class="funnel">
+              ${r.funnel.map((f: any, i: number) => `<a class="fn-row" href="/crm/" aria-label="Open lead board"><span class="fn-lab">${f.label}</span><span class="fn-bar-wrap"><span class="fn-bar f${Math.min(i + 1, 4)}" style="display:block;width:${Math.max(f.count ? 4 : 0, (f.count / funnelMax) * 100)}%"></span></span><span class="fn-num">${f.count}</span><span class="fn-pct">${f.pctFromPrev === null ? "—" : f.pctFromPrev + "%"}</span></a>`).join("")}
+            </div>
+            <p class="bench-line" style="margin-top:8px">Market range: enquiry → visit ${escapeHtml(BENCHMARKS.enquiryToVisit.range)} (${escapeHtml(BENCHMARKS.enquiryToVisit.source)}); visit → booking ${escapeHtml(BENCHMARKS.visitToBooking.range)} (${escapeHtml(BENCHMARKS.visitToBooking.source)}).</p>
+          </div>
+          <div class="card" style="padding:20px">
+            <h2 style="font-size:17px;margin-bottom:6px">Speed to First Call</h2>
+            ${r.speed.called ? `<p style="font-size:30px;font-weight:700;line-height:1.1">${pctTxt(r.speed.pct)} <span style="font-size:14px;color:var(--grey);font-weight:500">called within 1 hour</span></p>
+            <p class="sample-note" style="margin-top:6px">${r.speed.withinHour} of ${r.speed.called} called leads · median first call: ${r.speed.medianMinutes !== null ? r.speed.medianMinutes + " min" : "—"} · measured from ${r.speed.fromEntry ? "CRM entry time (manual leads without an enquiry time)" : "actual enquiry time"}.</p>
+            <p class="bench-line">Market research: ${escapeHtml(BENCHMARKS.responseTime.range)} (${escapeHtml(BENCHMARKS.responseTime.source)}).</p>`
+            : `<p class="sample-note">No call data yet — once your team logs calls, this shows how many enquiries were called within the first hour. No numbers are invented.</p>`}
+            <h3 style="font-size:15px;margin:16px 0 6px">No call yet (${r.notActedCount})</h3>
+            ${r.notActedTop.length ? r.notActedTop.map((x: any) => `<a class="agent-row-link" href="/crm/?lead=${x.id}" aria-label="Open ${escapeHtml(x.name)}'s profile"><span>${escapeHtml(x.name)}</span><b style="color:var(--red)">waiting ${x.waitingHours}h</b></a>`).join("") : `<p class="sample-note">Every active lead has had a call. Good.</p>`}
+            <h3 style="font-size:15px;margin:16px 0 6px">Overdue follow-ups (${r.overdueCount})</h3>
+            ${r.overdueTop.length ? r.overdueTop.map((x: any) => `<a class="agent-row-link" href="/crm/?lead=${x.id}" aria-label="Open ${escapeHtml(x.name)}'s profile"><span>${escapeHtml(x.name)}</span><b style="color:var(--red)">waiting ${x.waitingHours}h</b></a>`).join("") : `<p class="sample-note">No overdue follow-ups right now.</p>`}
+          </div>
+        </div>
+
+        <div style="display:grid;gap:16px;margin-top:16px" class="rep-grid">
+          <div class="card" style="padding:20px">
+            <h2 style="font-size:17px;margin-bottom:10px">Agent Performance</h2>
+            <div style="overflow-x:auto"><table><thead><tr><th>Agent</th><th style="text-align:right">Leads</th><th style="text-align:right">Calls</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">Visit %</th><th style="text-align:right">Overdue</th></tr></thead><tbody>
+            ${r.agents.map((a: any) => `<tr><td><a href="/crm/?agent=${encodeURIComponent(a.agentId)}" aria-label="See ${escapeHtml(a.name)}'s leads"><b>${escapeHtml(a.name)}</b></a></td><td style="text-align:right">${a.leads}</td><td style="text-align:right">${a.calls}</td><td style="text-align:right">${a.visitsDone}</td><td style="text-align:right">${a.bookings}</td><td style="text-align:right">${pctTxt(a.convPct)}</td><td style="text-align:right">${a.overdue}</td></tr>`).join("")}
+            </tbody></table></div>
+            <p class="sample-note" style="margin-top:8px">An agent with no leads shows "—", never a fake 0%.</p>
+          </div>
+          <div class="card" style="padding:20px">
+            <h2 style="font-size:17px;margin-bottom:10px">Visit Outcomes</h2>
+            <table><tbody>
+              <tr><td><a href="/calendar/">Booked (upcoming)</a></td><td style="text-align:right"><b>${r.visits.booked}</b></td></tr>
+              <tr><td>Done (due visits)</td><td style="text-align:right"><b>${r.visits.done}</b></td></tr>
+              <tr><td>No-show (counted from visit history)</td><td style="text-align:right"><b>${r.visits.noshow}</b></td></tr>
+              <tr><td>No-show %</td><td style="text-align:right"><b>${pctTxt(r.visits.noshowPct)}</b></td></tr>
+              <tr><td>Lost leads in period</td><td style="text-align:right"><b>${r.lostCount}</b></td></tr>
+              <tr><td>Cancelled bookings (booked, later lost)</td><td style="text-align:right"><b>${r.cancelledBookings}</b></td></tr>
+            </tbody></table>
+            ${r.lostReasons.length ? `<h3 style="font-size:15px;margin:14px 0 6px">Why leads were lost</h3>${r.lostReasons.map((x: any) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #faf0f1;font-size:13.5px"><span>${escapeHtml(x.reason)}</span><b>${x.count}</b></div>`).join("")}` : ""}
+            <h3 style="font-size:15px;margin:16px 0 6px">Top Projects (by enquiries)</h3>
+            ${r.topProjects.length ? r.topProjects.map((x: any) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #faf0f1;font-size:13.5px"><span>${escapeHtml(propertyLabel(x.property))}</span><b>${x.count}</b></div>`).join("") : `<p class="sample-note">No enquiries in this period yet.</p>`}
+            <h3 style="font-size:15px;margin:16px 0 6px">Lead Ageing (active leads)</h3>
+            ${r.ageing.map((x: any) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #faf0f1;font-size:13.5px"><span>${escapeHtml(x.label)}</span><b>${x.count}</b></div>`).join("")}
+          </div>
+        </div>
+
+        <div class="card" style="padding:20px;margin-top:16px;border-left:6px solid var(--pink-dark)">
+          <p class="label">Lead Leak Meter — estimated money stuck</p>
+          <p style="font-size:30px;font-weight:700;color:var(--pink-dark);line-height:1.15;margin:6px 0">${fmtINR(r.leak.estRupees)} <span style="font-size:14px;color:var(--grey);font-weight:500">estimated stuck (estimate, not a real booking)</span></p>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">
+            <a class="leak-line" href="/crm/?f=overdue"><b>${r.leak.noCall}</b> leads have had no call for 24+ hours</a>
+            <a class="leak-line" href="/calendar/"><b>${r.leak.noShow}</b> visits where the customer did not show up</a>
+            <a class="leak-line" href="/crm/?f=nocall"><b>${r.leak.stale}</b> old leads sitting without follow-up</a>
+          </div>
+        </div>
+
+        ${mode === "month" ? `
+        <div class="card" style="padding:20px;margin-top:16px" id="moneySection">
+          <h2 style="font-size:18px;margin-bottom:6px">Money Control — where the money went, what came back</h2>
+          <p class="sample-note" style="margin-bottom:12px">Spend is entered manually from real bills (GST included). Our numbers are big; the small line is the market range with its source — never our number. This month's bookings often come from older leads, so cost per booking carries that timing note.</p>
+          <div class="kpi-row" style="margin-bottom:14px">
+            <a class="card kpi kpi-link" href="/integrations/#campaignCard" aria-label="Open spend entry"><div class="num">${mc.spendMonthEntered > 0 ? fmtINR(mc.spendMonthEntered) : "Spend not entered"}</div><div class="sub">Total spend this month</div><div class="sub" style="margin-top:2px">Today ${mc.spendToday ? fmtINR(mc.spendToday) : "—"} · This week ${mc.spendWeek ? fmtINR(mc.spendWeek) : "—"}</div></a>
+            <a class="card kpi kpi-link" href="/integrations/#campaignCard" aria-label="Open spend entry"><div class="num">${mc.burnRate !== null ? fmtINR(mc.burnRate) + "/day" : "—"}</div><div class="sub">Burn rate (₹ per day)</div><div class="sub" style="margin-top:2px">${mc.budgetLeftPct !== null ? (mc.budgetLeftPct >= 0 ? mc.budgetLeftPct + "% of budget left" : "Budget exceeded by " + fmtINR(mc.spendMonthEntered - mc.budget)) : "Set a monthly budget on Connect"}${mc.projectedEnd ? " · at this speed, budget ends ~" + mc.projectedEnd : ""}</div></a>
+            <a class="card kpi kpi-link" href="/integrations/#cplCard" aria-label="Open CPL board"><div class="num">${moneyTxt(mc.overall.costPerVisit, mc.spendMonth)}</div><div class="sub">Cost per visit done</div><div class="bench-line">Market range: ${escapeHtml(BENCHMARKS.costPerVisit.range)} (${escapeHtml(BENCHMARKS.costPerVisit.source)})</div></a>
+            <a class="card kpi kpi-link" href="/integrations/#cplCard" aria-label="Open CPL board"><div class="num">${moneyTxt(mc.overall.costPerBooking, mc.spendMonth)}</div><div class="sub">Cost per booking</div><div class="bench-line">Market range: ${escapeHtml(BENCHMARKS.costPerBooking.range)} (${escapeHtml(BENCHMARKS.costPerBooking.source)})</div></a>
+          </div>
+          ${mc.renewals.length ? `<p style="font-size:14px;margin-bottom:12px;color:var(--amber)"><b>Package renewal warning:</b> ${mc.renewals.map((e: any) => `${escapeHtml(e.source)} package renews on ${escapeHtml(e.renewalDate)} — check its leads before renewing`).join("; ")}</p>` : ""}
+          <h3 style="font-size:15px;margin-bottom:8px">Spend by Source + CPL / Cost per Visit / Cost per Booking</h3>
+          ${mc.bySource.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Source</th><th style="text-align:right">Spend</th><th style="text-align:right">Leads</th><th style="text-align:right">CPL</th><th style="text-align:right">Cost / visit</th><th style="text-align:right">Cost / booking</th><th>Verdict</th></tr></thead><tbody>
+          ${mc.bySource.map((x: any) => {
+            const bench = benchmarkForSource(x.source);
+            const chip = x.verdict.kind === "worth" ? `<span class="chip chip-green">${escapeHtml(x.verdict.text)}</span>` : x.verdict.kind === "stop" ? `<span class="chip chip-hot">${escapeHtml(x.verdict.text)}</span>` : `<span class="chip chip-grey">${escapeHtml(x.verdict.text)}</span>`;
+            return `<tr><td><a href="/crm/?source=${encodeURIComponent(x.source)}" aria-label="See ${escapeHtml(x.source)} leads"><b>${escapeHtml(x.source)}</b></a></td><td style="text-align:right" class="money-num">${x.spend ? fmtINR(x.spend) : "—"}</td><td style="text-align:right">${x.leads}</td><td style="text-align:right"><span class="money-num">${x.paid ? moneyTxt(x.cpl, x.spend) : "No spend"}</span>${bench && x.paid ? `<div class="bench-line">Market: ${escapeHtml(bench.range)} (${escapeHtml(bench.source)})</div>` : ""}</td><td style="text-align:right" class="money-num">${x.paid ? moneyTxt(x.costPerVisit, x.spend) : "No spend"}</td><td style="text-align:right" class="money-num">${x.paid ? moneyTxt(x.costPerBooking, x.spend) : "No spend"}</td><td>${x.paid ? chip : `<span class="chip chip-grey">Free source</span>`}</td></tr>`;
+          }).join("")}
+          </tbody></table></div>` : `<p class="sample-note">No source data this month yet — enter spend on the Integrations screen and this table fills itself.</p>`}
+          <p class="sample-note" style="margin-top:10px">WhatsApp message spend: ${mc.whatsappSpend ? fmtINR(mc.whatsappSpend) : "not entered"} · Portal packages: ${mc.packageSpend ? fmtINR(mc.packageSpend) : "not entered"} · Offline: ${mc.offlineSpend ? fmtINR(mc.offlineSpend) : "not entered"}. This dashboard shows only entered spend — what is not entered will not appear. Team salary cost is not included in these ad-cost numbers.</p>
+          <h3 style="font-size:15px;margin:16px 0 8px">Source Ranking (by cost per booking, lowest first)</h3>
+          ${mc.roiRanking.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Source</th><th style="text-align:right">Bookings</th><th style="text-align:right">Cost / booking</th><th style="text-align:right">Deal value entered</th><th style="text-align:right">ROI</th></tr></thead><tbody>
+          ${mc.roiRanking.map((x: any) => `<tr><td><a href="/crm/?source=${encodeURIComponent(x.source)}"><b>${escapeHtml(x.source)}</b></a></td><td style="text-align:right">${x.bookings}</td><td style="text-align:right" class="money-num">${x.costPerBooking !== null ? fmtINR(x.costPerBooking) : "—"}</td><td style="text-align:right">${x.dealValue ? fmtINR(x.dealValue) : "Not entered"}</td><td style="text-align:right">${x.roi !== null ? x.roi + "%" : "—"}</td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="sample-note" style="margin-top:8px">ROI appears only when deal values are entered on booked leads — until then, ranking is by cost per booking. One big booking can flatter a whole month, so always read ROI with its booking count.</p>` : `<p class="sample-note">No paid-source data yet.</p>`}
+          <h3 style="font-size:15px;margin:16px 0 8px">3-Month Trend</h3>
+          <div style="overflow-x:auto"><table><thead><tr><th>Month</th><th style="text-align:right">Leads</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">Spend</th><th style="text-align:right">CPL</th></tr></thead><tbody>
+          ${r.trend.map((x: any) => `<tr><td>${escapeHtml(x.label)}</td><td style="text-align:right">${x.leads}</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td><td style="text-align:right">${x.spend ? fmtINR(x.spend) : "—"}</td><td style="text-align:right" class="money-num">${x.cpl !== null ? fmtINR(x.cpl) : "—"}</td></tr>`).join("")}
+          </tbody></table></div>
+        </div>` : `
+        <div class="card" style="padding:20px;margin-top:16px">
+          <h2 style="font-size:17px;margin-bottom:6px">Money Control</h2>
+          <p class="sample-note">Spend this month: <b>${mc.spendMonthEntered > 0 ? fmtINR(mc.spendMonthEntered) : "not entered yet"}</b> · Burn rate: <b>${mc.burnRate !== null ? fmtINR(mc.burnRate) + "/day" : "—"}</b>. The full money-control section (spend by source, CPL, cost per visit/booking, ranking) is in the Monthly report. <a href="/integrations/#cplCard">Open the CPL board</a></p>
+        </div>`}
+
+        <p class="sample-note" style="margin-top:14px">Monday routine (10 minutes): 1) Check spend entries against Ads Manager / portal bills. 2) Look at return per source — act only on sources with 30+ leads and 4+ weeks. 3) Check first-call speed. 4) Clear overdue leads before buying new ones. 5) If a campaign's CPL rose 30%+ for two weeks, refresh the creative.</p>
+        <style>@media(min-width:1024px){.rep-grid{grid-template-columns:1fr 1fr}}</style>`;
+
+        root.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode as "week" | "month"; offset = 0; render(); }));
+        document.getElementById("repPrev")?.addEventListener("click", () => { offset--; render(); });
+        document.getElementById("repNext")?.addEventListener("click", () => { if (offset < 0) { offset++; render(); } });
+        document.getElementById("repPrint")?.addEventListener("click", () => window.print());
+        wrapTables(root);
+      };
+      render();
+    }
+  </script>
+</App>

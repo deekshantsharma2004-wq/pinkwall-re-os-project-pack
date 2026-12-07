@@ -1,0 +1,178 @@
+---
+import App from "../layouts/App.astro";
+import { company } from "../data/projects";
+---
+<App title="Connect + Settings" active="connect" description="Activation center — WhatsApp number, database connection, team, company settings and project prices.">
+  <div style="display:grid;gap:16px" class="connect-grid">
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:18px;margin-bottom:6px">1 · WhatsApp Connect</h2>
+      <p class="sample-note" style="margin-bottom:12px">The website's WhatsApp buttons open on this number. Auto-send (60-second reply, reminders, follow-ups) starts after Meta approval — until then messages stay in the queue; no fake "Sent" is ever shown.</p>
+      <div class="field"><label for="waNum">WhatsApp Number (for leads)</label><input id="waNum" type="tel" inputmode="numeric" placeholder="e.g. 9251220418" /></div>
+      <button class="btn btn-pink btn-sm" id="waSave" type="button">Save Number</button>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;margin-top:16px">
+        <span id="waNumStatus"><span class="chip chip-green">SET</span> Number set: <b>{company.waLabel}</b> (published number)</span>
+        <span><span class="chip chip-warm">PENDING</span> Meta Business verification (the OTP goes to the client's phone; we never take OTPs)</span>
+        <span><span class="chip chip-warm">PENDING</span> Message template approval</span>
+        <span><span class="chip chip-grey">LATER</span> Auto-send activation — after verification</span>
+      </div>
+      <p class="sample-note" style="margin-top:12px">Full step-by-step checklist: <b>WHATSAPP_ACTIVATION.md</b> (in the project folder). One important note: moving an existing number to the API removes it from the WhatsApp Business app — a new number is recommended.</p>
+    </div>
+
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:18px;margin-bottom:6px">2 · Database Connect (Supabase)</h2>
+      <p class="sample-note" style="margin-bottom:12px">Once the database is connected, every enquiry is also stored safely on the server — an enquiry from a buyer's phone becomes visible to the agent. Enter only the <b>publishable (anon) key</b>; the screen itself will reject a secret/service key.</p>
+      <div class="field"><label for="sbUrl">Supabase URL</label><input id="sbUrl" type="url" placeholder="https://xxxx.supabase.co" /></div>
+      <div class="field"><label for="sbKey">Publishable Key (anon)</label><input id="sbKey" type="password" placeholder="Enter the publishable key here" autocomplete="off" /></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-pink btn-sm" id="sbSave" type="button">Save</button>
+        <button class="btn btn-ghost btn-sm" id="sbTest" type="button">Test Sync</button>
+      </div>
+      <p id="sbStatus" style="font-size:14px;margin-top:12px"></p>
+      <p class="sample-note">The schema file is ready: <code>supabase/schema.sql</code> — run it in the Supabase SQL editor to create the tables.</p>
+    </div>
+
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:18px;margin-bottom:6px">3 · Team (Agents)</h2>
+      <p class="sample-note" style="margin-bottom:12px">Update the real agents' names and numbers here — these appear in the Morning List, CRM and assignment.</p>
+      <div id="teamEditor" style="display:flex;flex-direction:column;gap:10px"></div>
+      <button class="btn btn-pink btn-sm" id="teamSave" type="button" style="margin-top:12px">Save Team</button>
+    </div>
+
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:18px;margin-bottom:6px">4 · Company Settings</h2>
+      <div style="font-size:14px;display:flex;flex-direction:column;gap:8px">
+        <span><b>Company:</b> {company.name}</span>
+        <span><b>Office:</b> {company.office}</span>
+        <span><b>Call number:</b> <a class="tap-link" href={`tel:${company.phoneTel}`}>{company.phoneDisplay}</a></span>
+        <span><b>Email:</b> <a class="tap-link" href={`mailto:${company.email}`}>{company.email}</a></span>
+      </div>
+      <div class="field" style="margin-top:16px">
+        <label for="spend">Monthly spend — ads + content (₹) — for Cost per Visit</label>
+        <input id="spend" type="number" min="0" step="500" />
+      </div>
+      <button class="btn btn-pink btn-sm" id="spendSave" type="button">Save Spend</button>
+      <p class="sample-note" style="margin-top:12px">Backup: CSV export is always available from the CRM screen. Last export: <span id="lastExport">not yet</span>.</p>
+    </div>
+
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:18px;margin-bottom:6px">5 · Your Domain</h2>
+      <p class="sample-note" style="margin-bottom:12px">The website currently runs on <b>re-os-pilot.vercel.app</b>. Adding your own domain (e.g. pinkwallgroup.com) opens the website at that address — the old link keeps working and SSL is applied automatically, free.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+        <span>1️⃣ Buy the domain (in the client's own account)</span>
+        <span>2️⃣ Vercel → Project Settings → Domains → add the domain</span>
+        <span>3️⃣ Add the DNS records (A + CNAME) — exact values appear on screen</span>
+        <span>4️⃣ Live within a few minutes to 24 hours</span>
+      </div>
+      <p class="sample-note" style="margin-top:12px">Full guide: <b>DOMAIN_GUIDE.md</b> (in the project folder) — where to buy, what it costs, what to do about email.</p>
+    </div>
+
+    <div class="card" style="padding:20px">
+      <h2 style="font-size:18px;margin-bottom:6px">6 · Project Prices</h2>
+      <p class="sample-note" style="margin-bottom:12px">Enter a project's verified price here (e.g. "₹45 Lakh onwards") and it will show everywhere on the website. Leave a field empty to keep "Price on Request". Never enter an estimated price — only the client's confirmed rate.</p>
+      <div id="priceEditor" style="display:flex;flex-direction:column;gap:10px"></div>
+      <button class="btn btn-pink btn-sm" id="priceSave" type="button" style="margin-top:12px">Save Prices</button>
+    </div>
+  </div>
+  <style>@media(min-width:1024px){.connect-grid{grid-template-columns:1fr 1fr}}</style>
+
+  <script>
+    import { loadState, saveState, looksLikeSecretKey, syncLeadToSupabase, addLead, getProjectPrice, setProjectPrice } from "../scripts/store";
+    import { timeAgo, escapeHtml, normalizePhone, isValidIndianMobile } from "../scripts/ui";
+    import { company, projects } from "../data/projects";
+    const s = loadState();
+
+    // --- WhatsApp number ---
+    const waEl = document.getElementById("waNum") as HTMLInputElement;
+    const waStatus = document.getElementById("waNumStatus")!;
+    const currentWa = s.settings.waNumber || company.waNumber;
+    waEl.value = currentWa.replace(/^91/, "");
+    if (s.settings.waNumber) waStatus.innerHTML = `<span class="chip chip-green">SET</span> Number set: <b>${escapeHtml(s.settings.waNumber)}</b> (set from here)`;
+    document.getElementById("waSave")!.addEventListener("click", () => {
+      const n = normalizePhone(waEl.value);
+      if (!isValidIndianMobile(n)) { waStatus.innerHTML = `<b style="color:var(--red)">Please enter a valid 10-digit mobile number (starting with 6–9).</b>`; return; }
+      s.settings.waNumber = "91" + n;
+      saveState(s);
+      waStatus.innerHTML = `<span class="chip chip-green">SET</span> Number set: <b>91${n}</b> (set from here)`;
+      (window as any).showToast?.("WhatsApp number saved ✓");
+    });
+
+    // --- Supabase ---
+    const urlEl = document.getElementById("sbUrl") as HTMLInputElement;
+    const keyEl = document.getElementById("sbKey") as HTMLInputElement;
+    const status = document.getElementById("sbStatus")!;
+    urlEl.value = s.connect.supabaseUrl || "";
+    if (s.connect.supabaseKey) keyEl.placeholder = "Key saved (enter a new one to change it)";
+    status.textContent = s.connect.lastSyncNote || (s.connect.supabaseUrl ? "Keys saved — run Test Sync to verify." : "Database not connected yet — data is on this device only.");
+    document.getElementById("sbSave")!.addEventListener("click", () => {
+      const k = keyEl.value.trim();
+      if (k && looksLikeSecretKey(k)) {
+        status.innerHTML = `<b style="color:var(--red)">This key will not work — never enter a secret/service key. Enter the publishable (anon) key.</b>`;
+        return;
+      }
+      s.connect.supabaseUrl = urlEl.value.trim();
+      if (k) s.connect.supabaseKey = k;
+      saveState(s);
+      status.textContent = "Saved ✓ — now run Test Sync to verify.";
+      (window as any).showToast?.("Connect settings saved ✓");
+    });
+    document.getElementById("sbTest")!.addEventListener("click", async () => {
+      status.textContent = "Testing…";
+      // Connectivity check only: a temporary lead is created to prove the insert works,
+      // then removed from this device — it never stays on the CRM board.
+      const { lead, merged } = addLead(s, { name: "Sync Check", phone: "9000000001", source: "Sync Check" });
+      const res = await syncLeadToSupabase(s, lead);
+      if (!merged) {
+        s.leads = s.leads.filter((l) => l.id !== lead.id);
+        s.simQueue = s.simQueue.filter((m) => m.leadId !== lead.id);
+      }
+      saveState(s);
+      status.innerHTML = res.ok ? `<b style="color:var(--green)">${escapeHtml(res.note)}</b>` : `<b style="color:var(--red)">${escapeHtml(res.note)}</b>`;
+    });
+
+    // --- Team editor ---
+    const teamEl = document.getElementById("teamEditor")!;
+    teamEl.innerHTML = s.agents.map((a, i) => `
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input data-team-name="${i}" type="text" value="${escapeHtml(a.name)}" placeholder="Agent name" style="flex:1;min-width:150px" aria-label="Agent ${i + 1} name" />
+        <input data-team-phone="${i}" type="tel" inputmode="numeric" value="${escapeHtml(a.phone)}" placeholder="10-digit number" style="flex:1;min-width:150px" aria-label="Agent ${i + 1} number" />
+      </div>`).join("");
+    document.getElementById("teamSave")!.addEventListener("click", () => {
+      let ok = true;
+      s.agents.forEach((a, i) => {
+        const nm = (document.querySelector(`[data-team-name="${i}"]`) as HTMLInputElement).value.trim();
+        const ph = normalizePhone((document.querySelector(`[data-team-phone="${i}"]`) as HTMLInputElement).value);
+        if (nm.length < 2 || !isValidIndianMobile(ph)) ok = false;
+        else { a.name = nm; a.phone = ph; }
+      });
+      if (!ok) { (window as any).showToast?.("Enter a valid name + 10-digit number for every agent."); return; }
+      saveState(s);
+      (window as any).showToast?.("Team saved ✓");
+    });
+
+    // --- Spend ---
+    const spend = document.getElementById("spend") as HTMLInputElement;
+    spend.value = String(s.settings.monthlySpend || 0);
+    document.getElementById("lastExport")!.textContent = s.settings.lastExportAt ? timeAgo(s.settings.lastExportAt) : "not yet";
+    document.getElementById("spendSave")!.addEventListener("click", () => {
+      s.settings.monthlySpend = Math.max(0, Number(spend.value) || 0);
+      saveState(s);
+      (window as any).showToast?.("Spend saved — Cost per Visit will update ✓");
+    });
+
+    // --- Project prices ---
+    const priceEl = document.getElementById("priceEditor")!;
+    priceEl.innerHTML = projects.map((p) => `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span style="flex:1;min-width:150px;font-size:14px;font-weight:600">${escapeHtml(p.name)}</span>
+        <input data-price="${p.slug}" type="text" value="${escapeHtml(getProjectPrice(s, p.slug))}" placeholder="Price on Request" style="flex:1;min-width:150px" aria-label="${escapeHtml(p.name)} price" />
+      </div>`).join("");
+    document.getElementById("priceSave")!.addEventListener("click", () => {
+      projects.forEach((p) => {
+        const inp = document.querySelector(`[data-price="${p.slug}"]`) as HTMLInputElement;
+        setProjectPrice(s, p.slug, inp.value);
+      });
+      saveState(s);
+      (window as any).showToast?.("Prices saved — they now show across the website ✓");
+    });
+  </script>
+</App>

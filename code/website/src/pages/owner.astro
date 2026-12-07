@@ -1,0 +1,389 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Owner Dashboard" active="owner" description="Owner dashboard — lead pipeline, source performance, cost per visit and the Lead Leak Meter.">
+  <div id="dash"><div class="kpi-row"><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div></div><div class="skel" style="height:170px;margin-top:16px"></div></div>
+
+  <div class="card" style="padding:20px;margin-top:16px" id="reportCard">
+    <h2 style="font-size:18px;margin-bottom:6px">Monthly Report (O2)</h2>
+    <p class="sample-note" style="margin-bottom:12px">One-page summary — enquiries, visits, bookings and cost per visit. Vanity numbers like likes never make the headline.</p>
+    <div id="report"></div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-pink btn-sm btn-cta" id="printReport" type="button">Print Report / PDF</button>
+      <span class="sample-note" style="align-self:center">The monthly budget lives in settings — change it from the Connect screen. Cost per Visit uses actual spend entries.</span>
+    </div>
+  </div>
+
+  <script>
+    import { loadState, scoreLead, leakMeter, costPerVisit, isOverdue, sinceCallHours, STAGES, featureOn, attentionCount, speedStats, enquiriesVisitsSeries, stageCounts, conversionFunnel, enquiriesByProject, moneyControl, BENCHMARKS, benchmarkForSource } from "../scripts/store";
+    import { escapeHtml, fmtINR, timeAgo, istDayKey, istTodayISO, propertyMatches, propertyLabel } from "../scripts/ui";
+    import { projects } from "../data/projects";
+    const s = loadState();
+    const el = document.getElementById("dash")!;
+
+    if (!featureOn(s, "reports")) {
+      el.innerHTML = `<div class="card empty">The Dashboard/Reports feature is currently OFF (turn it ON from the Features screen). Your data is safe.</div>`;
+      document.getElementById("reportCard")!.style.display = "none";
+    } else {
+      const now = Date.now();
+      const todayKey = istTodayISO();
+      const todayEnq = s.leads.filter((l) => istDayKey(l.createdAt) === todayKey).length;
+      const hot = s.leads.filter((l) => scoreLead(l).band === "HOT" && l.stage !== "Lost" && l.stage !== "Booked").length;
+      const todayVisits = s.leads.filter((l) => l.visitAt && istDayKey(l.visitAt) === todayKey && l.visitStatus === "booked").length;
+      const bookings = s.leads.filter((l) => l.stage === "Booked").length;
+      const activeN = s.leads.filter((l) => l.stage !== "Lost" && l.stage !== "Booked").length;
+      const overdueN = s.leads.filter((l) => isOverdue(l, now)).length;
+      const leak = leakMeter(s, now);
+      // V64: pipeline ring (real stage counts) + conversion funnel + area donut.
+      const sc = stageCounts(s);
+      const funnel = conversionFunnel(s);
+      const funnelMax = Math.max(1, funnel[0]?.count || 0);
+      const STAGE_COLORS: Record<string, string> = { "New": "#f7c5dc", "Contacted": "#f48fb1", "Qualified": "#e7548f", "Visit Booked": "#d20065", "Visit Done": "#8f8a87", "Booked": "#1a1918", "Lost": "#d8d2cf" };
+      const ringTotal = Math.max(1, s.leads.length);
+      let ringOff = 25;
+      const ringSegs = STAGES.filter((st) => sc[st] > 0).map((st) => {
+        const pct = (sc[st] / ringTotal) * 100;
+        const seg = `<a href="/crm/?stage=${encodeURIComponent(st)}" aria-label="See ${st} leads"><circle cx="21" cy="21" r="15.915" fill="none" stroke="${STAGE_COLORS[st]}" stroke-width="5.5" stroke-dasharray="${pct.toFixed(2)} ${(100 - pct).toFixed(2)}" stroke-dashoffset="${ringOff.toFixed(2)}"><title>${st}: ${sc[st]}</title></circle></a>`;
+        ringOff -= pct;
+        return seg;
+      }).join("");
+      // Enquiries by area (corridor) — lead's project mapped via the catalogue.
+      const areaMap = new Map<string, number>();
+      for (const { property, count } of enquiriesByProject(s)) {
+        const proj = projects.find((p) => propertyMatches(property, p.slug, p.name));
+        const area = proj ? proj.corridor : "Other / not specified";
+        areaMap.set(area, (areaMap.get(area) || 0) + count);
+      }
+      const areaEntries = [...areaMap.entries()].sort((a, b) => b[1] - a[1]);
+      const areaTotal = Math.max(1, areaEntries.reduce((a, [, v]) => a + v, 0));
+      const AREA_COLORS = ["#d20065", "#e7548f", "#1a1918", "#b8a9a4", "#f48fb1", "#6b5d5a", "#d8d2cf"];
+      let areaOff = 25;
+      const areaSegs = areaEntries.map(([area, n], i) => {
+        const pct = (n / areaTotal) * 100;
+        const seg = `<a href="/crm/?area=${encodeURIComponent(area)}" aria-label="See ${escapeHtml(area)} leads"><circle cx="21" cy="21" r="15.915" fill="none" stroke="${AREA_COLORS[i % AREA_COLORS.length]}" stroke-width="5.5" stroke-dasharray="${pct.toFixed(2)} ${(100 - pct).toFixed(2)}" stroke-dashoffset="${areaOff.toFixed(2)}"><title>${escapeHtml(area)}: ${n}</title></circle></a>`;
+        areaOff -= pct;
+        return seg;
+      }).join("");
+      const sources = new Map<string, { enq: number; visits: number }>();
+      for (const l of s.leads) {
+        const cur = sources.get(l.source) || { enq: 0, visits: 0 };
+        cur.enq++;
+        if (l.visitStatus === "done" || l.visitStatus === "booked") cur.visits++;
+        sources.set(l.source, cur);
+      }
+      const noCallByAgent = s.agents.map((a) => ({
+        name: a.name,
+        n: s.leads.filter((l) => l.agentId === a.id && isOverdue(l, now)).length,
+      }));
+
+      // ---- Havenly patterns, real data only ----
+      const istHour = Number(new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hour12: false }));
+      const greet = istHour < 12 ? "Good morning" : istHour < 17 ? "Good afternoon" : "Good evening";
+      // Enquiries per day, last 14 days (real createdAt counts — sparkline + bar chart share this)
+      const dayKeys: string[] = [];
+      for (let i = 13; i >= 0; i--) dayKeys.push(istDayKey(new Date(now - i * 86400000).toISOString()));
+      const perDay = dayKeys.map((k) => s.leads.filter((l) => istDayKey(l.createdAt) === k).length);
+      const maxDay = Math.max(1, ...perDay);
+      const sparkPts = perDay.map((v, i) => `${(i / 13) * 100},${26 - (v / maxDay) * 22}`).join(" ");
+      // Real delta: enquiries last 7 days vs the 7 before (never invented)
+      const last7 = perDay.slice(7).reduce((a, b) => a + b, 0);
+      const prev7 = perDay.slice(0, 7).reduce((a, b) => a + b, 0);
+      const delta = last7 - prev7;
+      const deltaHTML = last7 + prev7 === 0 ? "" : `<div class="delta ${delta > 0 ? "delta-up" : delta < 0 ? "delta-down" : "delta-flat"}">${delta > 0 ? "▲ " + delta : delta < 0 ? "▼ " + Math.abs(delta) : "= same"} vs last week</div>`;
+      const dayLab = (k: string) => new Date(k + "T00:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+      // Donut: leads by source (real). Colours: pink family + neutrals (brand, not lavender).
+      const DONUT_COLORS = ["#d20065", "#e7548f", "#1a1918", "#b8a9a4", "#f48fb1", "#6b5d5a", "#d8d2cf"];
+      const srcEntries = [...sources.entries()].sort((a, b) => b[1].enq - a[1].enq);
+      const totalSrc = Math.max(1, srcEntries.reduce((a, [, v]) => a + v.enq, 0));
+      let donutOff = 25; // start at top
+      const donutSegs = srcEntries.map(([src, v], i) => {
+        const pct = (v.enq / totalSrc) * 100;
+        const seg = `<a href="/crm/?source=${encodeURIComponent(src)}" aria-label="See ${escapeHtml(src)} leads"><circle cx="21" cy="21" r="15.915" fill="none" stroke="${DONUT_COLORS[i % DONUT_COLORS.length]}" stroke-width="5.5" stroke-dasharray="${pct.toFixed(2)} ${(100 - pct).toFixed(2)}" stroke-dashoffset="${donutOff.toFixed(2)}"><title>${escapeHtml(src)}: ${v.enq}</title></circle></a>`;
+        donutOff -= pct;
+        return seg;
+      }).join("");
+      // Recent activity: latest real lead events across all leads
+      const activity = s.leads.flatMap((l) => l.events.map((e) => ({ ...e, leadName: l.name, leadId: l.id })))
+        .sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 6);
+      const EV_COLOR: Record<string, string> = { call: "#0e7c6b", visit: "#2e7d32", reply: "#c9a227", stage: "#d81b60", note: "#6b5d5a", enquiry: "#d81b60" };
+      // Featured properties: real projects + real enquiry counts (property name match)
+      const enqFor = (p: { slug: string; name: string }) => s.leads.filter((l) => propertyMatches(l.property, p.slug, p.name)).length;
+      // Top agents only when real multi-agent data exists
+      const showAgents = s.agents.length > 1;
+      const agentStats = s.agents.map((a) => ({
+        name: a.name,
+        leads: s.leads.filter((l) => l.agentId === a.id).length,
+        calls: s.leads.filter((l) => l.agentId === a.id).reduce((n, l) => n + l.callCount, 0),
+        visits: s.leads.filter((l) => l.agentId === a.id && l.visitStatus === "done").length,
+      })).sort((a, b) => b.leads - a.leads);
+
+      el.innerHTML = `
+      <div class="greet-head">
+        <div>
+          <h2>${greet}</h2>
+          <p class="greet-sub">${(() => { const a = attentionCount(s); return s.leads.length ? (a.total ? `<b>${a.total} thing${a.total === 1 ? "" : "s"} need${a.total === 1 ? "s" : ""} your attention</b> · ` : `All caught up — nothing needs attention · `) : ""; })()}${todayEnq} enquiries today · ${todayVisits} visits today · ${overdueN} overdue follow-ups${s.leads.length ? "" : " — share your website link to get the first enquiry"}</p>
+        </div>
+        <div class="greet-acts">
+          <a class="btn btn-pink btn-sm btn-cta" href="/crm/">Open Lead Board</a>
+          <a class="btn btn-ghost btn-sm" href="/agent/">Morning List</a>
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <a class="card kpi kpi-link" href="/crm/?f=today" aria-label="See today's enquiries"><div class="kpi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><div class="num" data-count="${todayEnq}">${todayEnq}</div><div class="sub">Today's Enquiries</div><div class="sub" style="margin-top:2px">${s.leads.length} total so far</div>${deltaHTML}</a>
+        <a class="card kpi kpi-link" href="/crm/?f=hot" aria-label="See hot leads"><div class="kpi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="num" data-count="${hot}">${hot}</div><div class="sub">Hot Leads</div><div class="sub" style="margin-top:2px">of ${activeN} active</div></a>
+        <a class="card kpi kpi-link" href="/calendar/" aria-label="See today's visits"><div class="kpi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><div class="num" data-count="${todayVisits}">${todayVisits}</div><div class="sub">Today's Visits</div><div class="sub" style="margin-top:2px">${overdueN} overdue follow-ups</div></a>
+        <a class="card kpi kpi-link" href="/crm/?stage=Booked" aria-label="See booked clients"><div class="kpi-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><div class="num" data-count="${bookings}">${bookings}</div><div class="sub">Bookings (total)</div><div class="sub" style="margin-top:2px">${s.leads.length ? Math.round((bookings / s.leads.length) * 100) : 0}% of enquiries</div></a>
+      </div>
+
+      <div class="qa-grid" id="ownerQuickActions" aria-label="Quick actions" style="margin-top:16px">
+        <a class="qa-tile" href="/crm/">
+          <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg></span>
+          <span class="qa-lab2">Open Lead Board</span>
+          <span class="qa-sub">All enquiries by stage</span>
+        </a>
+        <a class="qa-tile" href="/calendar/">
+          <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+          <span class="qa-lab2">Visits Calendar</span>
+          <span class="qa-sub">Booked site visits</span>
+        </a>
+        <a class="qa-tile" href="/book-visit/">
+          <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <span class="qa-lab2">Book a Visit</span>
+          <span class="qa-sub">New site visit booking</span>
+        </a>
+        <a class="qa-tile" href="/projects/">
+          <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>
+          <span class="qa-lab2">View Projects</span>
+          <span class="qa-sub">Customer project pages</span>
+        </a>
+        <a class="qa-tile" href="/emi-calculator/">
+          <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11"/><line x1="12" y1="11" x2="12" y2="11"/><line x1="16" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="8" y2="15"/><line x1="12" y1="15" x2="12" y2="15"/><line x1="16" y1="15" x2="16" y2="15"/></svg></span>
+          <span class="qa-lab2">EMI Calculator</span>
+          <span class="qa-sub">Monthly payment estimate</span>
+        </a>
+        <button class="qa-tile" type="button" data-copy-site aria-label="Copy website link">
+          <span class="qa-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+          <span class="qa-lab2">Share Website Link</span>
+          <span class="qa-sub">Copy link to share</span>
+        </button>
+      </div>
+
+      <div class="card" style="padding:22px;margin-top:16px;border-left:6px solid var(--pink-dark)">
+        <p class="label">Lead Leak Meter — how much money is stuck</p>
+        <p style="font-size:36px;font-weight:700;color:var(--pink-dark);line-height:1.15;margin:6px 0">${fmtINR(leak.estRupees)} <span style="font-size:15px;color:var(--grey);font-weight:500">estimated stuck</span></p>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:14px">
+          <a class="leak-line" href="/crm/?f=overdue">📞 <b>${leak.noCall}</b> leads have had no call for 24+ hours</a>
+          <a class="leak-line" href="/calendar/">🚶 <b>${leak.noShow}</b> visits where the customer did not show up (no-show)</a>
+          <a class="leak-line" href="/crm/?f=nocall">🕰️ <b>${leak.stale}</b> old leads sitting without follow-up</a>
+        </div>
+        <p class="sample-note" style="margin-top:10px">Estimate basis: ~1 deal per 10 stuck leads, average deal ₹50 lakh, brokerage 1% (proposed — the pilot will measure the real number). The reason behind every number is always shown.</p>
+        ${leak.totalLeads ? `<a class="btn btn-pink btn-sm" href="/agent/" style="margin-top:12px">Fix these first — open Morning List</a>` : ""}
+      </div>
+
+      <div class="owner-workspace">
+        <div class="card ow-charts">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2>Enquiries vs Visits</h2>
+            <div class="seg" role="group" aria-label="Chart range">
+              <button type="button" data-days="7" class="ev-btn on">7 days</button>
+              <button type="button" data-days="30" class="ev-btn">30 days</button>
+              <button type="button" data-days="90" class="ev-btn">90 days</button>
+            </div>
+          </div>
+          <p class="sample-note">Pink = enquiries received · Green = site visits scheduled. Real dates only.</p>
+          <div id="evChart"></div>
+        </div>
+        <div class="card ow-gauge">
+          <h2>Speed to Lead</h2>
+          <p class="sample-note">How fast enquiries get their first call. Fast replies win visits.</p>
+          <div id="speedGauge"></div>
+        </div>
+        <div class="card ow-perday">
+          <h2>Enquiries per day</h2>
+          <p class="sample-note">Last 14 days · real enquiry dates</p>
+          <div class="chart-bars">${perDay.map((v, i) => `<a class="cb" href="/crm/?day=${dayKeys[i]}" aria-label="See enquiries on ${dayLab(dayKeys[i])}"><span class="cb-val">${v || ""}</span><div class="cb-bar" style="height:${Math.max(3, (v / maxDay) * 84)}px"></div><span class="cb-lab">${i % 2 === 0 ? dayLab(dayKeys[i]) : ""}</span></a>`).join("")}</div>
+        </div>
+        <div class="card ow-pipeline">
+          <h2 style="margin-bottom:4px">Pipeline — leads per stage</h2>
+          <p class="sample-note">Ring shows each stage's share of all enquiries. Counts are live from the board.</p>
+          ${s.leads.length ? `<div class="ring-wrap">
+            <svg viewBox="0 0 42 42" width="130" height="130" role="img" aria-label="Pipeline ring — leads per stage">${ringSegs}<text x="21" y="20.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1b1918">${s.leads.length}</text><text x="21" y="25.5" text-anchor="middle" font-size="3.2" fill="#6b5d5a">leads</text></svg>
+            <div class="ring-legend">${STAGES.map((st) => `<a class="dl" href="/crm/?stage=${encodeURIComponent(st)}" aria-label="See ${st} leads"><span class="sw" style="background:${STAGE_COLORS[st]}"></span>${st}<b>${sc[st]}</b></a>`).join("")}</div>
+          </div>` : `<div class="ring-legend" style="margin-top:10px">${STAGES.map((st) => `<a class="dl" href="/crm/?stage=${encodeURIComponent(st)}" aria-label="See ${st} leads"><span class="sw" style="background:${STAGE_COLORS[st]}"></span>${st}<b>0</b></a>`).join("")}</div>
+          <p class="sample-note" style="margin-top:10px">No enquiries yet — the ring will fill as leads arrive.</p>`}
+        </div>
+        <div class="card ow-funnel">
+          <h2>Conversion Funnel</h2>
+          <p class="sample-note">How many enquiries reach each step — counted from real lead stages. % = share of the step above.</p>
+          <div class="funnel">
+            ${funnel.map((f, i) => `<a class="fn-row" href="${f.key === "enquiries" ? "/crm/" : `/crm/?funnel=${f.key}`}" aria-label="See ${f.label} leads"><span class="fn-lab">${f.label}</span><span class="fn-bar-wrap"><span class="fn-bar f${i + 1}" style="display:block;width:${Math.max(f.count ? 4 : 0, (f.count / funnelMax) * 100)}%"></span></span><span class="fn-num">${f.count}</span><span class="fn-pct">${f.pctFromPrev === null ? "—" : f.pctFromPrev + "%"}</span></a>`).join("")}
+          </div>
+          ${s.leads.length === 0 ? `<p class="sample-note" style="margin-top:10px">No enquiries yet — every step honestly shows 0 until the first enquiry lands.</p>` : `<p class="sample-note" style="margin-top:10px">Lost leads (${sc["Lost"]}) count only in Enquiries — they never inflate later steps.</p>`}
+        </div>
+        <div class="card ow-area">
+          <h2>Enquiries by area</h2>
+          <p class="sample-note">Each enquiry counted under its project's area (corridor).</p>
+          ${areaEntries.length ? `<div class="donut-wrap">
+            <svg viewBox="0 0 42 42" width="130" height="130" role="img" aria-label="Enquiries by area donut chart">${areaSegs}<text x="21" y="20.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1b1918">${s.leads.length}</text><text x="21" y="25.5" text-anchor="middle" font-size="3.2" fill="#6b5d5a">enquiries</text></svg>
+            <div class="donut-legend">${areaEntries.map(([area, n], i) => `<a class="dl" href="/crm/?area=${encodeURIComponent(area)}" aria-label="See ${escapeHtml(area)} leads"><span class="sw" style="background:${AREA_COLORS[i % AREA_COLORS.length]}"></span>${escapeHtml(area)}<b>${n}</b></a>`).join("")}</div>
+          </div>` : `<p class="sample-note" style="margin-top:8px">No enquiries yet — the area split will appear here as leads arrive.</p>`}
+        </div>
+        <div class="card ow-sources">
+          <h2>Leads by source</h2>
+          ${srcEntries.length ? `<div class="donut-wrap">
+            <svg viewBox="0 0 42 42" width="130" height="130" role="img" aria-label="Leads by source donut chart">${donutSegs}<text x="21" y="20.5" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1b1918">${s.leads.length}</text><text x="21" y="25.5" text-anchor="middle" font-size="3.2" fill="#6b5d5a">leads</text></svg>
+            <div class="donut-legend">${srcEntries.map(([src, v], i) => `<a class="dl" href="/crm/?source=${encodeURIComponent(src)}" aria-label="See ${escapeHtml(src)} leads"><span class="sw" style="background:${DONUT_COLORS[i % DONUT_COLORS.length]}"></span>${escapeHtml(src)}<b>${v.enq}</b></a>`).join("")}</div>
+          </div>` : `<p class="sample-note" style="margin-top:8px">No enquiries yet — the source split will appear here as leads arrive.</p>`}
+        </div>
+        <div class="card ow-activity">
+          <details class="acc"><summary>Recent Activity${activity.length ? ` — ${activity.length} updates` : ""}</summary><div class="acc-body">
+          <div class="act-feed">
+          ${activity.length ? activity.map((e) => `<a class="af-row" href="/crm/?lead=${e.leadId}" aria-label="Open ${escapeHtml(e.leadName)}'s profile"><span class="af-dot" style="background:${EV_COLOR[e.type] || "#6b5d5a"}"></span><span><b>${escapeHtml(e.leadName.split(" ")[0])}</b> — ${escapeHtml(e.text)}</span><span class="af-when">${timeAgo(e.at)}</span></a>`).join("") : `<p class="sample-note">No activity yet — calls, visits and stage changes will appear here.</p>`}
+          </div>
+          </div></details>
+        </div>
+      </div>
+
+      <div class="card" style="padding:20px;margin-top:16px">
+        <h2 style="font-size:17px">Our Projects</h2>
+        <p class="sample-note">Enquiry counts are real — counted from leads that named each project.</p>
+        <div class="prop-strip">
+        ${projects.map((p) => `<a class="prop-mini" href="/project/${p.slug}/">
+          <img src="${p.imageBase}-480.webp" alt="${escapeHtml(p.name)}" loading="lazy" />
+          <div class="pm-body"><div class="pm-name">${escapeHtml(p.name)}</div>
+          <div class="pm-meta">${p.reraNumber ? `<span class="chip chip-src" style="font-size:10.5px">RERA ${escapeHtml(p.reraNumber)}</span>` : ""}<span class="chip chip-pink" style="font-size:10.5px">${escapeHtml(p.corridor)}</span></div>
+          <div class="pm-enq">${enqFor(p)} enquiries</div></div></a>`).join("")}
+        </div>
+      </div>
+
+      <div style="display:grid;gap:16px;margin-top:16px" class="dash-grid">
+        <div class="card" style="padding:20px">
+          <details class="acc"><summary>No Call Made (by agent)</summary><div class="acc-body">
+          ${noCallByAgent.map((a) => `<a class="agent-row-link" href="/crm/?agent=${s.agents.find((x) => x.name === a.name)?.id || ""}&f=overdue" aria-label="See ${escapeHtml(a.name)}'s overdue leads"><span>${escapeHtml(a.name)}</span><b style="color:${a.n ? "var(--red)" : "var(--green)"}">${a.n} leads</b></a>`).join("")}
+          </div></details>
+          ${showAgents ? `<details class="acc"><summary>Top Agents</summary><div class="acc-body">
+          ${agentStats.map((a) => `<a class="agent-row-link" href="/crm/?agent=${s.agents.find((x) => x.name === a.name)?.id || ""}" aria-label="See ${escapeHtml(a.name)}'s leads"><span><b>${escapeHtml(a.name)}</b></span><span style="color:var(--grey)">${a.leads} leads · ${a.calls} calls · ${a.visits} visits done</span></a>`).join("")}
+          </div></details>` : ""}
+          <details class="acc"><summary>Recent Changes</summary><div class="acc-body">
+          ${s.audit.length ? s.audit.slice(0, 4).map((a) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #faf0f1;font-size:13.5px"><span>${escapeHtml(a.what)}</span><span style="color:var(--grey-soft);white-space:nowrap">${timeAgo(a.at)}</span></div>`).join("") : `<p class="sample-note">No changes recorded yet — feature switches and reassignments will appear here.</p>`}
+          </div></details>
+        </div>
+        <div class="card" style="padding:20px">
+          <h2 style="font-size:17px;margin-bottom:12px">By Source (where leads came from)</h2>
+          <div style="overflow-x:auto"><table><thead><tr><th>Source</th><th style="text-align:right">Enquiry</th><th style="text-align:right">Visits</th><th style="text-align:right">Visit %</th></tr></thead><tbody>
+          ${sources.size ? [...sources.entries()].map(([src, v]) => `<tr><td><a href="/crm/?source=${encodeURIComponent(src)}" aria-label="See ${escapeHtml(src)} leads">${escapeHtml(src)}</a></td><td style="text-align:right">${v.enq}</td><td style="text-align:right">${v.visits}</td><td style="text-align:right"><b>${v.enq ? Math.round((v.visits / v.enq) * 100) : 0}%</b></td></tr>`).join("") : `<tr><td colspan="4" style="color:var(--grey)">No enquiries yet — sources will appear here as leads arrive.</td></tr>`}
+          </tbody></table></div>
+        </div>
+      </div>
+      ${(() => {
+        const mc = moneyControl(s);
+        const moneyTxt = (v: number | null, spend: number) => v !== null ? fmtINR(v) : (spend > 0 ? "—" : "Spend not entered");
+        const verdictChip = (x: any) => x.verdict.kind === "worth" ? `<span class="chip chip-green">${escapeHtml(x.verdict.text)}</span>` : x.verdict.kind === "stop" ? `<span class="chip chip-hot">${escapeHtml(x.verdict.text)}</span>` : `<span class="chip chip-grey">${escapeHtml(x.verdict.text)}</span>`;
+        return `<div class="card" style="padding:20px;margin-top:16px" id="moneyControl">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="font-size:17px">Money Control — spend in, enquiries out</h2>
+          <a class="btn btn-ghost btn-sm" href="/reports/">Full Monthly Report</a>
+        </div>
+        <p class="sample-note" style="margin:6px 0 12px">Real entered spend + real CRM leads only. The small line is the market range with its source — never our number. This table counts this month only; the CPL board counts all time, so totals can differ.</p>
+        <div class="kpi-row">
+          <a class="card kpi kpi-link" href="/integrations/#campaignCard" aria-label="Open spend entry"><div class="num">${mc.spendMonthEntered > 0 ? fmtINR(mc.spendMonthEntered) : "—"}</div><div class="sub">Spend this month</div><div class="sub" style="margin-top:2px">Today ${mc.spendToday ? fmtINR(mc.spendToday) : "—"} · Week ${mc.spendWeek ? fmtINR(mc.spendWeek) : "—"}</div></a>
+          <a class="card kpi kpi-link" href="/integrations/#campaignCard" aria-label="Open spend entry"><div class="num">${mc.burnRate !== null ? fmtINR(mc.burnRate) + "/day" : "—"}</div><div class="sub">Burn rate</div><div class="sub" style="margin-top:2px">${mc.budgetLeftPct !== null ? (mc.budgetLeftPct >= 0 ? mc.budgetLeftPct + "% of budget left" : "Budget exceeded by " + fmtINR(mc.spendMonthEntered - mc.budget)) : "No budget set yet"}</div></a>
+          <a class="card kpi kpi-link" href="/integrations/#cplCard" aria-label="Open CPL board"><div class="num">${moneyTxt(mc.overall.cpl, mc.spendMonth)}</div><div class="sub">Cost per enquiry</div><div class="sub" style="margin-top:2px">Market: ₹150–₹500 (Realatic 2026)</div></a>
+          <a class="card kpi kpi-link" href="/integrations/#cplCard" aria-label="Open CPL board"><div class="num">${moneyTxt(mc.overall.costPerVisit, mc.spendMonth)}</div><div class="sub">Cost per visit done</div><div class="sub" style="margin-top:2px">Market: ${escapeHtml(BENCHMARKS.costPerVisit.range)}</div></a>
+        </div>
+        ${mc.renewals.length ? `<p style="font-size:14px;margin-top:12px;color:var(--amber)"><b>Package renewal warning:</b> ${mc.renewals.map((e: any) => `${escapeHtml(e.source)} renews ${escapeHtml(e.renewalDate)}`).join("; ")} — check leads before renewing.</p>` : ""}
+        ${mc.bySource.length ? `<div style="overflow-x:auto;margin-top:14px"><table><thead><tr><th>Source</th><th style="text-align:right">Spend</th><th style="text-align:right">Leads</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">CPL</th><th>Verdict</th></tr></thead><tbody>
+        ${mc.bySource.slice(0, 8).map((x: any) => { const b = benchmarkForSource(x.source); return `<tr><td><a href="/crm/?source=${encodeURIComponent(x.source)}" aria-label="See ${escapeHtml(x.source)} leads"><b>${escapeHtml(x.source)}</b></a></td><td style="text-align:right">${x.spend ? fmtINR(x.spend) : "—"}</td><td style="text-align:right">${x.leads}</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td><td style="text-align:right"><b>${x.paid ? moneyTxt(x.cpl, x.spend) : "No spend"}</b>${b && x.paid ? `<div style="font-size:12px;color:var(--grey-soft)">Market: ${escapeHtml(b.range)}</div>` : ""}</td><td>${x.paid ? verdictChip(x) : `<span class="chip chip-grey">Free source</span>`}</td></tr>`; }).join("")}
+        </tbody></table></div>` : `<p class="sample-note" style="margin-top:12px">No spend or leads this month yet — <a href="/integrations/#campaignCard">enter spend</a> and this section fills itself. Market ranges for reference: Meta CPL ₹150–₹500, Google ₹400–₹1,200, portals ₹250–₹900 (Realatic 2026).</p>`}
+        ${mc.byCampaign.length ? `<h3 style="font-size:15px;margin:16px 0 8px">Spend by Campaign</h3><div style="overflow-x:auto"><table><thead><tr><th>Campaign</th><th style="text-align:right">Budget</th><th style="text-align:right">Spend</th><th style="text-align:right">Left</th><th style="text-align:right">Leads</th><th style="text-align:right">CPL</th></tr></thead><tbody>
+        ${mc.byCampaign.map((x: any) => `<tr><td><a href="/crm/?campaign=${encodeURIComponent(x.campaign.id)}" aria-label="See ${escapeHtml(x.campaign.name)} leads"><b>${escapeHtml(x.campaign.name)}</b></a><div style="font-size:12px;color:var(--grey-soft)">${escapeHtml(x.campaign.platform)} · ${escapeHtml(x.campaign.status)}</div></td><td style="text-align:right">${x.campaign.budgetInr ? fmtINR(x.campaign.budgetInr) : "—"}</td><td style="text-align:right"><b>${x.spend ? fmtINR(x.spend) : "Spend not entered"}</b></td><td style="text-align:right">${x.budgetLeftPct !== null ? x.budgetLeftPct + "%" : "—"}</td><td style="text-align:right">${x.leads}</td><td style="text-align:right"><b>${x.cpl !== null ? fmtINR(x.cpl) : "—"}</b></td></tr>`).join("")}
+        </tbody></table></div>` : ""}
+        ${mc.byProject.length ? `<h3 style="font-size:15px;margin:16px 0 8px">Spend by Project</h3><div style="overflow-x:auto"><table><thead><tr><th>Project</th><th style="text-align:right">Spend</th><th style="text-align:right">Leads</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">CPL</th></tr></thead><tbody>
+        ${mc.byProject.map((x: any) => { const cpl = x.spend > 0 && x.leads > 0 ? fmtINR(Math.round(x.spend / x.leads)) : (x.spend > 0 ? "—" : "Spend not entered"); return `<tr><td><a href="/crm/?q=${encodeURIComponent(propertyLabel(x.project))}" aria-label="See ${escapeHtml(propertyLabel(x.project))} leads"><b>${escapeHtml(propertyLabel(x.project))}</b></a></td><td style="text-align:right">${x.spend ? fmtINR(x.spend) : "—"}</td><td style="text-align:right">${x.leads}</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td><td style="text-align:right"><b>${cpl}</b></td></tr>`; }).join("")}
+        </tbody></table></div>` : ""}
+        ${mc.byAgent.length ? `<h3 style="font-size:15px;margin:16px 0 8px">Agent Money View</h3><div style="overflow-x:auto"><table><thead><tr><th>Agent</th><th style="text-align:right">Leads</th><th style="text-align:right">Visits done</th><th style="text-align:right">Bookings</th><th style="text-align:right">Spend share (estimate)</th><th style="text-align:right">Cost / booking (estimate)</th></tr></thead><tbody>
+        ${mc.byAgent.map((x: any) => `<tr><td><a href="/crm/?agent=${encodeURIComponent(x.agentId)}" aria-label="See ${escapeHtml(x.name)}'s leads"><b>${escapeHtml(x.name)}</b></a></td><td style="text-align:right">${x.leads}</td><td style="text-align:right">${x.visitsDone}</td><td style="text-align:right">${x.bookings}</td><td style="text-align:right">${x.estSpend ? fmtINR(x.estSpend) : "—"}</td><td style="text-align:right"><b>${x.costPerBooking !== null ? fmtINR(x.costPerBooking) : "—"}</b></td></tr>`).join("")}
+        </tbody></table></div><p class="sample-note" style="margin-top:6px">Agent spend is an estimate — ad money is spent per source, not per agent, so each agent's share follows their lead share. Team salary cost is not included.</p>` : ""}
+        <p class="sample-note" style="margin-top:10px">Verdicts need 30+ leads, 4+ weeks and real spend — before that: "Not enough data yet — no decision". WhatsApp spend: ${mc.whatsappSpend ? fmtINR(mc.whatsappSpend) : "not entered"} · Packages: ${mc.packageSpend ? fmtINR(mc.packageSpend) : "not entered"} · Offline: ${mc.offlineSpend ? fmtINR(mc.offlineSpend) : "not entered"}. <a href="/integrations/">Open Integrations &amp; CPL Board</a></p>
+        </div>`;
+      })()}
+      <style>@media(min-width:1024px){.dash-grid{grid-template-columns:1fr 1fr}}</style>`;
+
+      const cpv = costPerVisit(s);
+      const totalEnq = s.leads.length;
+      const qualified = s.leads.filter((l) => ["Qualified", "Visit Booked", "Visit Done", "Booked"].includes(l.stage)).length;
+      const visitsBooked = s.leads.filter((l) => l.visitAt).length;
+      const visitsDone = s.leads.filter((l) => l.visitStatus === "done").length;
+      const noShows = s.leads.filter((l) => l.visitStatus === "noshow").length;
+      const bestSource = [...sources.entries()].sort((a, b) => b[1].visits - a[1].visits)[0];
+      document.getElementById("report")!.innerHTML = `
+        <table><tbody>
+          <tr><td>Total Enquiries</td><td style="text-align:right"><b>${totalEnq}</b></td></tr>
+          <tr><td>Qualified (conversation confirmed)</td><td style="text-align:right"><b>${qualified}</b></td></tr>
+          <tr><td>Visits Booked / Done / Missed</td><td style="text-align:right"><b>${visitsBooked} / ${visitsDone} / ${noShows}</b></td></tr>
+          <tr><td>Bookings</td><td style="text-align:right"><b>${bookings}</b></td></tr>
+          <tr><td>Monthly budget (from settings — planned spend)</td><td style="text-align:right"><b>${fmtINR(s.settings.monthlySpend)}</b></td></tr>
+          <tr><td><b>Cost per Visit</b> <span style="color:var(--grey);font-weight:400">(from actual spend entries)</span></td><td style="text-align:right"><b style="color:var(--pink-dark)">${cpv ? fmtINR(cpv) : "— (no visits yet)"}</b></td></tr>
+          <tr><td>Best source</td><td style="text-align:right"><b>${bestSource ? `${escapeHtml(bestSource[0])} (${bestSource[1].visits} visits)` : "—"}</b></td></tr>
+        </tbody></table>
+        <p class="sample-note" style="margin-top:8px">Basis: the budget above is the planned figure from settings; Cost per Visit is calculated from actual spend entries. Last export: ${s.settings.lastExportAt ? timeAgo(s.settings.lastExportAt) : "not yet"}.</p>`;
+      document.getElementById("printReport")!.addEventListener("click", () => window.print());
+      // Share Website Link tile — same honest copy behaviour as the Agent screen.
+      document.querySelectorAll("[data-copy-site]").forEach((b) => b.addEventListener("click", async () => {
+        const url = location.origin + "/";
+        const toast = (m: string) => (window as any).showToast?.(m);
+        try {
+          if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); toast("Website link copied ✓"); return; }
+          throw new Error("clipboard unavailable");
+        } catch {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = url; ta.setAttribute("readonly", "");
+            ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, url.length);
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            toast(ok ? "Website link copied ✓" : `Website link: ${url}`);
+          } catch { toast(`Website link: ${url}`); }
+        }
+      }));
+
+      // Enquiries vs Visits — grouped bars from real enquiry/visit dates, 7/30/90 toggle.
+      const renderSeries = (days: number) => {
+        const ser = enquiriesVisitsSeries(s, days);
+        const maxV = Math.max(1, ...ser.enquiries, ...ser.visits);
+        const host = document.getElementById("evChart")!;
+        host.innerHTML = `<div class="chart-bars ev-bars">${ser.labels.map((lab, i) => `
+          <div class="cb"><span class="cb-val">${ser.enquiries[i] || ""}</span>
+            <div class="ev-pair"><a class="cb-bar ev-enq" href="${ser.bucketDays === 7 ? `/crm/?from=${ser.dayKeys[i]}&to=${new Date(Date.parse(ser.dayKeys[i] + "T00:00:00Z") + 6 * 86400000).toISOString().slice(0, 10)}` : `/crm/?day=${ser.dayKeys[i]}`}" aria-label="See enquiries for this bar" style="--h:${ser.enquiries[i] ? Math.max(3, (ser.enquiries[i] / maxV) * 84) : 0}px"></a><a class="cb-bar ev-visit" href="/calendar/" aria-label="See visits" style="--h:${ser.visits[i] ? Math.max(3, (ser.visits[i] / maxV) * 84) : 0}px"></a></div>
+            <span class="cb-val ev-vval">${ser.visits[i] || ""}</span>
+            <span class="cb-lab">${i % (ser.labels.length > 14 ? 3 : 1) === 0 ? lab : ""}</span></div>`).join("")}</div>
+          <p class="sample-note" style="margin-top:6px">Totals: <b>${ser.enquiries.reduce((a, b) => a + b, 0)}</b> enquiries · <b>${ser.visits.reduce((a, b) => a + b, 0)}</b> visits scheduled${ser.bucketDays === 7 ? " (weekly bars)" : ""}</p>`;
+      };
+      renderSeries(7);
+      document.querySelectorAll<HTMLButtonElement>(".ev-btn").forEach((b) => b.addEventListener("click", () => {
+        document.querySelectorAll(".ev-btn").forEach((x) => x.classList.toggle("on", x === b));
+        renderSeries(Number(b.dataset.days || 7));
+      }));
+
+      // Speed gauge — % of called leads whose FIRST call came within 1 hour (real event times).
+      const sp = speedStats(s);
+      const gauge = document.getElementById("speedGauge")!;
+      if (!sp) {
+        gauge.innerHTML = `<div class="empty-rich" style="padding:16px 8px"><h2 style="font-size:16px">No call data yet</h2><p>Once your team logs calls, this shows how many enquiries were called within the first hour. No numbers are invented.</p><a class="btn btn-ghost btn-sm" href="/agent/">Open Morning List</a></div>`;
+      } else {
+        const C = 2 * Math.PI * 34;
+        gauge.innerHTML = `<a class="gauge-wrap" href="/agent/" aria-label="Open Morning List — speed to lead detail">
+          <svg viewBox="0 0 84 84" width="120" height="120" role="img" aria-label="${sp.pct}% of called leads were called within one hour">
+            <circle cx="42" cy="42" r="34" fill="none" stroke="#f3e3e8" stroke-width="9"/>
+            <circle cx="42" cy="42" r="34" fill="none" stroke="${sp.pct >= 70 ? "#0e7c6b" : sp.pct >= 40 ? "#d81b60" : "#c62828"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(sp.pct / 100) * C} ${C}" transform="rotate(-90 42 42)"/>
+            <text x="42" y="47" text-anchor="middle" font-size="17" font-weight="700" fill="#1b1918">${sp.pct}%</text>
+          </svg>
+          <div><p style="font-weight:600">called within 1 hour</p>
+          <p class="sample-note">${sp.withinHour} of ${sp.called} called leads · ${sp.totalLeads} enquiries total. Counted from real call-log times.</p></div>
+        </a>`;
+      }
+    }
+  </script>
+</App>

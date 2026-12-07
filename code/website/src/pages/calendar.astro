@@ -1,0 +1,118 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Visits" active="calendar" description="Site-visit calendar — upcoming visits, confirmations and no-show tracking for Pinkwall Group projects.">
+  <div class="kpi-row" id="visitSummary" style="margin-bottom:16px"></div>
+  <p class="sample-note" style="margin-bottom:14px">All upcoming site visits in one place. Visit reminders (24 hours and 2 hours before) will auto-send after WhatsApp activation — for now they sit in the message queue.</p>
+  <div class="visit-filters" id="visitFilters">
+    <div class="vf">
+      <label for="vfAgent">Agent</label>
+      <select id="vfAgent" aria-label="Filter visits by agent"></select>
+    </div>
+    <div class="vf">
+      <label for="vfArea">Area</label>
+      <select id="vfArea" aria-label="Filter visits by area"></select>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="vfClear" type="button" style="min-height:44px">Clear filters</button>
+  </div>
+  <p class="sample-note" id="vfNote" style="margin-bottom:10px"></p>
+  <div id="visits"></div>
+  <script>
+    import { loadState, saveState, markVisit, featureOn, syncLatestEvent, filterVisits } from "../scripts/store";
+    import { escapeHtml, timeAgo, istDayKey, istTodayISO, propertyLabel, propertyMatches } from "../scripts/ui";
+    import { projects } from "../data/projects";
+    const s = loadState();
+    const el = document.getElementById("visits")!;
+    // Area of a lead = its project's corridor (catalogue match; unmatched = "Other").
+    const areaOf = (property: string): string => {
+      const proj = projects.find((p) => propertyMatches(property, p.slug, p.name));
+      return proj ? proj.corridor : "Other / not specified";
+    };
+    const vfAgent = document.getElementById("vfAgent") as HTMLSelectElement;
+    const vfArea = document.getElementById("vfArea") as HTMLSelectElement;
+    vfAgent.innerHTML = `<option value="">All agents</option>` + s.agents.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");
+    const areas = [...new Set(projects.map((p) => p.corridor))].sort();
+    vfArea.innerHTML = `<option value="">All areas</option>` + areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("") + `<option value="Other / not specified">Other / not specified</option>`;
+    const currentFilter = () => ({ agentId: vfAgent.value || undefined, area: vfArea.value || undefined });
+    function dayLabel(d: Date): string {
+      const key = istDayKey(d.toISOString());
+      if (key === istTodayISO()) return "Today";
+      if (key === istTodayISO(new Date(Date.now() + 86400000))) return "Tomorrow";
+      return d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "short" });
+    }
+    function renderSummary() {
+      const todayKey = istTodayISO();
+      const weekKeys = new Set(Array.from({ length: 7 }, (_, i) => istDayKey(new Date(Date.now() + i * 86400000).toISOString())));
+      const booked = s.leads.filter((l) => l.visitAt && l.visitStatus === "booked");
+      const todayN = booked.filter((l) => istDayKey(l.visitAt!) === todayKey).length;
+      const weekN = booked.filter((l) => weekKeys.has(istDayKey(l.visitAt!))).length;
+      const doneN = s.leads.filter((l) => l.visitStatus === "done").length;
+      const noShowN = s.leads.filter((l) => l.visitStatus === "noshow").length;
+      document.getElementById("visitSummary")!.innerHTML = `
+        <a class="card kpi kpi-link" href="#visits" aria-label="See today's visits list"><div class="num" data-count="${todayN}">${todayN}</div><div class="sub">Visits Today</div><div class="sub" style="margin-top:2px">${todayN ? "see the list below" : "none booked"}</div></a>
+        <a class="card kpi kpi-link" href="#visits" aria-label="See upcoming visits list"><div class="num" data-count="${weekN}">${weekN}</div><div class="sub">Next 7 Days</div><div class="sub" style="margin-top:2px">upcoming bookings</div></a>
+        <a class="card kpi kpi-link" href="#visits" aria-label="See completed visits"><div class="num" style="color:var(--green)" data-count="${doneN}">${doneN}</div><div class="sub">Visits Done</div><div class="sub" style="margin-top:2px">completed so far</div></a>
+        <a class="card kpi kpi-link" href="#visits" aria-label="See no-show visits"><div class="num" style="color:${noShowN ? "var(--red)" : "var(--ink)"}" data-count="${noShowN}">${noShowN}</div><div class="sub">No-Shows</div><div class="sub" style="margin-top:2px">${noShowN ? "re-booking messages queued" : "none so far"}</div></a>`;
+    }
+    function render() {
+      renderSummary();
+      if (!featureOn(s, "visits")) { el.innerHTML = `<div class="card empty">The Visit Booking feature is currently OFF (turn it ON from the Features screen).</div>`; return; }
+      const f = currentFilter();
+      const allBooked = s.leads.filter((l) => l.visitAt && l.visitStatus === "booked");
+      const visits = filterVisits(allBooked, f, areaOf).sort((a, b) => +new Date(a.visitAt!) - +new Date(b.visitAt!));
+      const past = filterVisits(s.leads.filter((l) => l.visitAt && l.visitStatus !== "booked"), f, areaOf).sort((a, b) => +new Date(b.visitAt!) - +new Date(a.visitAt!)).slice(0, 6);
+      const note = document.getElementById("vfNote")!;
+      note.textContent = (f.agentId || f.area)
+        ? `Showing ${visits.length} of ${allBooked.length} upcoming visits for the selected filter.`
+        : "";
+      if (!visits.length && !past.length && (f.agentId || f.area) && (allBooked.length || s.leads.some((l) => l.visitAt))) {
+        el.innerHTML = `<div class="card empty-rich"><h2>No visits match this filter</h2><p>Try another agent or area — or clear the filters to see every visit.</p><button class="btn btn-ghost btn-sm" type="button" id="vfClearEmpty" style="margin-top:12px">Clear filters</button></div>`;
+        document.getElementById("vfClearEmpty")?.addEventListener("click", clearFilters);
+        return;
+      }
+      if (!visits.length && !past.length) { el.innerHTML = `<div class="card empty-rich"><div class="ic-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><h2>No visits booked yet</h2><p>Bookings from the website will appear here, grouped by day — with the customer's number one tap away.</p><a class="btn btn-ghost btn-sm" href="/book-visit/" style="margin-top:12px">Book a Site Visit</a></div>`; return; }
+      const groups = new Map<string, typeof visits>();
+      for (const v of visits) {
+        const k = dayLabel(new Date(v.visitAt!));
+        groups.set(k, [...(groups.get(k) || []), v]);
+      }
+      el.innerHTML = [...groups.entries()].map(([day, vs]) => `
+        <div style="display:flex;align-items:center;gap:8px;margin:18px 0 10px"><h2 style="font-size:17px">${escapeHtml(day)}</h2><span class="chip chip-src">${vs.length} visit${vs.length === 1 ? "" : "s"}</span></div>
+        ${vs.map((l) => `
+          <div class="card" style="padding:16px;margin-bottom:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <div style="font-size:22px;font-weight:700;color:var(--pink-dark);min-width:84px">${new Date(l.visitAt!).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}</div>
+            <a href="/crm/?lead=${l.id}" aria-label="Open ${escapeHtml(l.name)}'s profile" style="flex:1;min-width:180px"><b>${escapeHtml(l.name)}</b><br><span style="font-size:13px;color:var(--grey)">${escapeHtml(propertyLabel(l.property) || "")} · +91 ${l.phone}</span><br><span style="font-size:12px;color:var(--grey-soft)">${escapeHtml(s.agents.find((a) => a.id === l.agentId)?.name || "Unassigned")} · ${escapeHtml(areaOf(l.property))}</span></a>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="btn btn-pink btn-sm" href="tel:+91${escapeHtml(l.phone)}" aria-label="Call ${escapeHtml(l.name)}">Call</a>
+              <a class="btn btn-ghost btn-sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(propertyLabel(l.property) || "Jaipur")}" target="_blank" rel="noopener">Map</a>
+              <button class="btn btn-pink btn-sm" data-done="${l.id}" type="button">Visit Done ✓</button>
+              <button class="btn btn-ghost btn-sm" data-noshow="${l.id}" type="button">No-Show</button>
+            </div>
+          </div>`).join("")}`).join("") +
+        (past.length ? `<h2 style="font-size:17px;margin:22px 0 10px">Past Visits</h2>` + past.map((l) => `
+          <div class="card" style="padding:14px 16px;margin-bottom:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <a href="/crm/?lead=${l.id}" aria-label="Open ${escapeHtml(l.name)}'s profile"><b>${escapeHtml(l.name)}</b> · ${escapeHtml(propertyLabel(l.property) || "")}</a>
+            <span class="chip ${l.visitStatus === "done" ? "chip-green" : "chip-hot"}">${l.visitStatus === "done" ? "DONE" : "NO-SHOW"} · ${timeAgo(l.visitAt!)}</span>
+          </div>`).join("") : "");
+      el.querySelectorAll("[data-done]").forEach((b) => b.addEventListener("click", () => {
+        const l = s.leads.find((x) => x.id === (b as HTMLElement).dataset.done); if (!l) return;
+        markVisit(s, l, true); saveState(s); syncLatestEvent(s, l); render();
+        (window as any).showToast?.("Visit marked as done ✓");
+      }));
+      el.querySelectorAll("[data-noshow]").forEach((b) => b.addEventListener("click", () => {
+        const l = s.leads.find((x) => x.id === (b as HTMLElement).dataset.noshow); if (!l) return;
+        markVisit(s, l, false); saveState(s); syncLatestEvent(s, l); render();
+        (window as any).showToast?.("Marked as no-show — re-booking message queued");
+      }));
+    }
+    function clearFilters() {
+      vfAgent.value = "";
+      vfArea.value = "";
+      render();
+    }
+    vfAgent.addEventListener("change", render);
+    vfArea.addEventListener("change", render);
+    document.getElementById("vfClear")?.addEventListener("click", clearFilters);
+    render();
+  </script>
+</App>

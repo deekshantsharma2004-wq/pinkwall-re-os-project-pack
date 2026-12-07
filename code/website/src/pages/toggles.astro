@@ -1,0 +1,48 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="Features — ON/OFF Switch" active="toggles" description="Feature switches — turn RE OS modules on or off per client; off modules show a friendly page.">
+  <p class="sample-note" style="margin-bottom:14px">Every feature is a switch. Turning one OFF hides the feature, keeps the data safe, and CSV export stays open. Features not in your package show as "Locked" — never an error.</p>
+  <div class="card" style="padding:8px 20px">
+    <div id="toggleList"></div>
+  </div>
+  <div class="card" style="padding:20px;margin-top:16px">
+    <h2 style="font-size:17px;margin-bottom:10px">Change History (Audit Log)</h2>
+    <div id="auditList"></div>
+  </div>
+  <script>
+    import { loadState, saveState, MODULES, featureOn, setToggle } from "../scripts/store";
+    import { escapeHtml } from "../scripts/ui";
+    const s = loadState();
+    const list = document.getElementById("toggleList")!;
+    const audit = document.getElementById("auditList")!;
+    function render() {
+      list.innerHTML = MODULES.map((m) => {
+        const on = featureOn(s, m.key);
+        return `<div style="display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid #faf0f1">
+          <div style="flex:1;min-width:0">
+            <b>${escapeHtml(m.name)}</b>${m.locked ? ' <span class="chip chip-grey">LOCKED — Phase 2</span>' : ""}
+            <p style="font-size:13px;color:var(--grey)">${escapeHtml(m.desc)}</p>
+          </div>
+          ${m.locked
+            ? `<span class="chip chip-src">Available on upgrade</span>`
+            : `<label class="switch" aria-label="Turn ${escapeHtml(m.name)} ${on ? "off" : "on"}"><input type="checkbox" data-toggle="${m.key}" ${on ? "checked" : ""} /><span class="track"></span></label>`}
+        </div>`;
+      }).join("");
+      list.querySelectorAll("[data-toggle]").forEach((el) =>
+        el.addEventListener("change", () => {
+          const key = (el as HTMLElement).dataset.toggle!;
+          const on = (el as HTMLInputElement).checked;
+          setToggle(s, key, on, "Owner");
+          saveState(s);
+          render();
+          (window as any).showToast?.(`Feature ${on ? "ON" : "OFF"} — data is safe ✓`);
+        })
+      );
+      audit.innerHTML = s.audit.length
+        ? s.audit.slice(0, 12).map((a) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #faf0f1;font-size:14px"><span>${escapeHtml(a.what)}</span><span style="color:var(--grey-soft);white-space:nowrap">${new Date(a.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${escapeHtml(a.who)}</span></div>`).join("")
+        : `<p class="empty">No changes yet.</p>`;
+    }
+    render();
+  </script>
+</App>

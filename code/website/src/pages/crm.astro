@@ -1,0 +1,694 @@
+---
+import App from "../layouts/App.astro";
+---
+<App title="CRM — Lead Board" active="crm" description="Lead board — every enquiry by stage, with search, lead details, call notes and CSV export.">
+  <div id="firstRun"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+    <div class="filter-row" style="display:flex;gap:8px;flex-wrap:wrap" role="group" aria-label="Filter">
+      <button class="fchip on" data-f="all" type="button">All</button>
+      <button class="fchip" data-f="new" type="button">New</button>
+      <button class="fchip" data-f="hot" type="button">Hot</button>
+      <button class="fchip" data-f="overdue" type="button">Overdue</button>
+      <button class="fchip" data-f="today" type="button">New Today</button>
+      <button class="fchip" data-f="nocall" type="button">No Call</button>
+      <button class="fchip" data-f="repool" type="button">Repool Ready</button>
+    </div>
+    <div class="filter-row" role="group" aria-label="Saved views" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <span class="label">Saved views:</span>
+      <button class="fchip" data-f="overdue" type="button">Overdue Calls</button>
+      <button class="fchip" data-f="hotnocall" type="button">Hot – No Call Yet</button>
+      <button class="fchip" data-f="visitstoday" type="button">Visits Today</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center">
+      <div class="seg" role="group" aria-label="View mode">
+        <button id="viewBoard" class="on" type="button" aria-pressed="true">Board</button>
+        <button id="viewList" type="button" aria-pressed="false">List</button>
+      </div>
+      <div class="seg density-seg" role="group" aria-label="Card density">
+        <button id="densComf" class="on" type="button" aria-pressed="true">Comfortable</button>
+        <button id="densCompact" type="button" aria-pressed="false">Compact</button>
+      </div>
+      <select id="sortSel" aria-label="Sort leads" style="width:auto;min-height:44px">
+        <option value="newest">Newest first</option>
+        <option value="score">Highest score</option>
+        <option value="oldest">Oldest first</option>
+        <option value="waiting">Longest waiting (no call)</option>
+      </select>
+      <input id="search" type="search" placeholder="Search leads, properties…" style="max-width:240px" aria-label="Search leads" />
+      <button class="btn btn-ghost btn-sm" id="exportBtn" type="button">CSV Download</button>
+    </div>
+  </div>
+  <p class="sample-note" style="margin-bottom:12px">Every enquiry from the website appears here instantly. CSV export is always available — the data is yours. <span class="kbd-hint">Tip: drag cards between columns on a laptop · arrow keys move between cards · Enter opens · <b>/</b> searches.</span></p>
+  <div id="crmFilterNote"></div>
+  <div id="board" class="board"><div class="skel" style="height:220px;flex:1"></div><div class="skel" style="height:220px;flex:1"></div><div class="skel" style="height:220px;flex:1"></div></div>
+  <div id="listView" class="list-view" style="display:none"></div>
+  <div id="boardEmpty" style="display:none"></div>
+
+  <div class="bulk-bar" id="bulkBar" role="region" aria-label="Bulk actions">
+    <span class="bulk-n" id="bulkN">0 selected</span>
+    <select id="bulkStage" aria-label="Move selected leads to stage"></select>
+    <button class="btn btn-pink btn-sm" id="bulkMove" type="button">Move</button>
+    <button class="btn btn-ghost btn-sm" id="bulkExport" type="button">Export CSV</button>
+    <button class="btn btn-ghost btn-sm" id="bulkClear" type="button">Clear</button>
+  </div>
+
+  <div class="drawer-back" id="drawerBack"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Lead file">
+    <div class="drawer-head">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="avatar" id="dAvatar" style="width:48px;height:48px;font-size:17px">?</div>
+        <div style="flex:1;min-width:0">
+          <h2 id="dName" style="font-size:20px">—</h2>
+          <div id="dChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"></div>
+        </div>
+        <button class="icon-btn menu-btn" id="drawerClose" aria-label="Close lead file" style="display:flex" type="button">✕</button>
+      </div>
+      <p id="dNext" class="next-line" style="margin-top:10px"></p>
+    </div>
+    <div class="drawer-body">
+      <div class="card" style="padding:6px 16px;margin-bottom:14px">
+        <div class="info-grid" id="dInfo"></div>
+      </div>
+      <div class="card" style="padding:16px;margin-bottom:14px">
+        <p class="label" style="margin-bottom:8px">Client Details</p>
+        <p class="sample-note" style="margin-bottom:10px">Fill what the client shares — anything left blank stays honestly “Not recorded yet”.</p>
+        <div class="field"><label for="dEmail">Email</label><input id="dEmail" type="email" placeholder="Not recorded yet" autocomplete="off" /></div>
+        <div class="field"><label for="dPropType">Property Type</label>
+          <select id="dPropType"><option value="">Not recorded yet</option><option>Plot</option><option>Villa</option><option>Farm</option><option>Flat</option><option>Shop</option><option>Other</option></select></div>
+        <div class="field"><label for="dPrefArea">Preferred Area</label><input id="dPrefArea" type="text" placeholder="Not recorded yet" autocomplete="off" /></div>
+        <div class="field"><label for="dDecision">Family / Decision-Maker</label><input id="dDecision" type="text" placeholder="Not recorded yet — e.g. father decides" autocomplete="off" /></div>
+        <div class="field"><label for="dLoan">Loan / Pre-Approval</label>
+          <select id="dLoan"><option value="">Not recorded yet</option><option>Not needed</option><option>Applied</option><option>Pre-approved</option><option>Approved</option></select></div>
+        <div class="field"><label for="dTags">Tags (comma separated)</label><input id="dTags" type="text" placeholder="e.g. investor, weekend-visit" autocomplete="off" /></div>
+        <div class="field"><label for="dCampaign">Campaign</label><select id="dCampaign"><option value="">No campaign</option></select></div>
+        <div class="field"><label for="dDealValue">Deal Value ₹ (booking amount / brokerage — Booked leads)</label><input id="dDealValue" type="number" min="0" step="1000" placeholder="Not recorded yet" autocomplete="off" /></div>
+        <div class="field"><label for="dLostReason">Lost Reason (Lost leads)</label><select id="dLostReason"><option value="">Not recorded yet</option><option>Budget</option><option>Location</option><option>Bought elsewhere</option><option>Not responding</option><option>Wrong number</option><option>Other</option></select></div>
+        <button class="btn btn-pink btn-sm" id="dSaveProfile" type="button">Save Details</button>
+      </div>
+      <p class="label" style="margin-bottom:8px">Change Stage</p>
+      <div id="dStages" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn btn-ghost btn-sm" id="dRepool" type="button">Reassign to Another Agent (Repool)</button>
+      </div>
+      <div class="card" style="padding:16px;margin-bottom:14px">
+        <p class="label" style="margin-bottom:8px">Site Visit</p>
+        <div id="dVisitInfo" style="font-size:14px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="dVisitWhen" type="datetime-local" style="max-width:240px" aria-label="Visit date and time" />
+          <button class="btn btn-pink btn-sm" id="dBookVisit" type="button">Book a Visit</button>
+          <button class="btn btn-ghost btn-sm" id="dVisitDone" type="button">Visit Done ✓</button>
+          <button class="btn btn-ghost btn-sm" id="dVisitNoShow" type="button">No-Show</button>
+        </div>
+        <p class="err" id="dVisitErr"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+          <input id="dFollowWhen" type="datetime-local" style="max-width:240px" aria-label="Follow-up date and time" />
+          <button class="btn btn-ghost btn-sm" id="dSetFollow" type="button">Set Follow-up</button>
+        </div>
+        <p class="sample-note" style="margin-top:6px">Follow-up queues a WhatsApp message for that time — it sends only after WhatsApp activation, never faked.</p>
+        <p class="err" id="dFollowErr"></p>
+      </div>
+      <div class="field">
+        <label for="dNote">Write a Note / Visit Feedback</label>
+        <textarea id="dNote" rows="2" placeholder="e.g. Liked the 3BHK, budget up to 55…"></textarea>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="dAddNote" type="button" style="margin-bottom:18px">Add Note</button>
+      <p class="label" style="margin-bottom:10px">Full History — calls, messages, visits, notes</p>
+      <div class="timeline" id="dTimeline"></div>
+    </div>
+    <div class="drawer-actions">
+      <a class="btn btn-pink" id="dCall" href="tel:+919251220418">Call</a>
+      <a class="btn btn-wa" id="dWa" href="https://wa.me/919251220418" target="_blank" rel="noopener">WhatsApp</a>
+      <button class="btn btn-ghost" id="dLogCall" type="button">Log a Call</button>
+    </div>
+  </aside>
+
+  <script>
+    import { loadState, saveState, scoreLead, STAGES, repoolReady, repool, bookVisit, markVisit, leadsToCSV, featureOn, isOverdue, sinceCallHours, syncLatestEvent, syncVisitToSupabase, leadTimeline, setFollowUp, updateProfile, setLostReason, setDealValue, setLeadCampaign, type Lead } from "../scripts/store";
+    import { escapeHtml, timeAgo, initials, nextAction, stageSince, istDayKey, istTodayISO, propertyLabel } from "../scripts/ui";
+    import { company, projects } from "../data/projects";
+
+    let s = loadState();
+    let filter = "all";
+    let query = "";
+    let sortBy = "newest";
+    let openId = "";
+    // Deep-link filters (every stat/segment elsewhere in the panels lands here):
+    // ?stage= ?source= ?area= ?day=YYYY-MM-DD ?agent= ?funnel=qualified|visit|booked
+    let qStage = "", qSource = "", qArea = "", qDay = "", qAgent = "", qFunnel = "", qFrom = "", qTo = "", qCampaign = "";
+    const FUNNEL_STAGES: Record<string, string[]> = {
+      qualified: ["Qualified", "Visit Booked", "Visit Done", "Booked"],
+      visit: ["Visit Booked", "Visit Done", "Booked"],
+      booked: ["Booked"],
+    };
+    const areaOfLead = (l: Lead): string => {
+      const p = projects.find((x) => x.slug === l.property || x.name === l.property);
+      return p ? p.corridor : "Other / not specified";
+    };
+
+    // ---- Dynamic-board state (persisted view prefs; never touches lead data) ----
+    const lsGet = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+    const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
+    let viewMode = lsGet("reos_crm_view", "board") === "list" ? "list" : "board";
+    let density = lsGet("reos_crm_density", "comfortable") === "compact" ? "compact" : "comfortable";
+    let collapsed = new Set<string>(JSON.parse(lsGet("reos_crm_collapsed", "[]")) as string[]);
+    const selected = new Set<string>();
+    let prevCounts = new Map<string, number>();
+    // Drag only where it is safe: wide screen + primary pointer is not coarse (touch).
+    // (pointer:fine) alone fails in headless/odd setups that report pointer:none — coarse-check is the safe inverse.
+    const dndMQ = window.matchMedia("(min-width:1024px)");
+    const coarseMQ = window.matchMedia("(pointer:coarse)");
+    const dndOn = () => dndMQ.matches && !coarseMQ.matches;
+
+    const board = document.getElementById("board")!;
+    const listView = document.getElementById("listView")!;
+    const drawer = document.getElementById("drawer")!;
+    const back = document.getElementById("drawerBack")!;
+    const bulkBar = document.getElementById("bulkBar")!;
+    const PHONE_SVG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+
+    function bandChip(l: Lead) {
+      const { score, band } = scoreLead(l);
+      const cls = band === "HOT" ? "chip-hot" : band === "WARM" ? "chip-warm" : "chip-cold";
+      return `<span class="chip ${cls}">${score} · ${band}</span>`;
+    }
+    function passes(l: Lead): boolean {
+      if (query) {
+        const q = query.toLowerCase();
+        if (!(l.name.toLowerCase().includes(q) || l.phone.includes(q) || (l.property || "").toLowerCase().includes(q))) return false;
+      }
+      if (qStage && l.stage !== qStage) return false;
+      if (qSource && l.source !== qSource) return false;
+      if (qArea && areaOfLead(l) !== qArea) return false;
+      if (qDay && istDayKey(l.createdAt) !== qDay) return false;
+      if (qFrom && istDayKey(l.createdAt) < qFrom) return false;
+      if (qTo && istDayKey(l.createdAt) > qTo) return false;
+      if (qAgent && l.agentId !== qAgent) return false;
+      if (qFunnel && !(FUNNEL_STAGES[qFunnel] || []).includes(l.stage)) return false;
+      if (qCampaign && l.campaignId !== qCampaign) return false;
+      if (filter === "new") return l.stage === "New";
+      if (filter === "hot") return scoreLead(l).band === "HOT" && l.stage !== "Lost" && l.stage !== "Booked";
+      if (filter === "overdue") return isOverdue(l);
+      if (filter === "today") return istDayKey(l.createdAt) === istTodayISO();
+      if (filter === "nocall") return l.callCount === 0 && l.stage !== "Lost" && l.stage !== "Booked";
+      if (filter === "repool") return repoolReady(l);
+      if (filter === "hotnocall") return scoreLead(l).band === "HOT" && l.callCount === 0 && l.stage !== "Lost" && l.stage !== "Booked";
+      if (filter === "visitstoday") return !!l.visitAt && l.visitStatus === "booked" && istDayKey(l.visitAt) === istTodayISO();
+      return true;
+    }
+    function sorted(leads: Lead[]): Lead[] {
+      const arr = [...leads];
+      if (sortBy === "score") arr.sort((a, b) => scoreLead(b).score - scoreLead(a).score);
+      else if (sortBy === "oldest") arr.sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+      else if (sortBy === "waiting") arr.sort((a, b) => sinceCallHours(b) - sinceCallHours(a));
+      else arr.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+      return arr;
+    }
+    function firstRunHTML(): string {
+      if (s.leads.length > 0) return "";
+      const hasTeam = s.agents.some((a) => a.phone);
+      const hasDb = !!s.connect.supabaseUrl;
+      const step = (n: number, done: boolean, txt: string, href: string, cta: string) =>
+        `<div class="step-row ${done ? "done" : ""}"><span class="n">${done ? "✓" : n}</span><span class="st-txt" style="flex:1;font-size:14px">${txt}</span>${done ? "" : `<a class="btn btn-ghost btn-sm" href="${href}">${cta}</a>`}</div>`;
+      return `<div class="firstrun"><h2 style="font-size:16px;margin-bottom:2px">Getting started — 3 steps</h2>
+        <p class="sample-note">Your first enquiry will appear on this board the moment someone fills the website form.</p>
+        ${step(1, hasTeam, "Add your real team (names + numbers)", "/connect/", "Add team")}
+        ${step(2, hasDb, "Connect the database so enquiries reach every device", "/connect/", "Connect")}
+        ${step(3, false, "Share your website link with buyers", "/", "Open website")}
+      </div>`;
+    }
+    // Property photo for the card (RealtyFlow/Havenly pattern — founder screenshots):
+    // lead.property may hold a slug or a name; match either against the real project list.
+    function propertyPhoto(l: Lead): string {
+      if (!l.property) return "";
+      const p = projects.find((x) => x.slug === l.property || x.name === l.property);
+      return p ? `${p.imageBase}-480.webp` : "";
+    }
+    function cardHTML(l: Lead): string {
+      const na = nextAction(l);
+      const agent = s.agents.find((a) => a.id === l.agentId);
+      const lastTxt = l.lastCallAt ? `last call ${timeAgo(l.lastCallAt)}` : "not called yet";
+      const photo = propertyPhoto(l);
+      return `
+        <article class="lead-card ${isOverdue(l) ? "overdue" : ""} ${selected.has(l.id) ? "selected" : ""}" data-open="${l.id}" tabindex="0" role="button" aria-label="Open ${escapeHtml(l.name)}'s file">
+          <label class="sel-box" aria-label="Select ${escapeHtml(l.name)}"><input type="checkbox" data-sel="${l.id}" ${selected.has(l.id) ? "checked" : ""} /></label>
+          ${photo ? `<img class="lc-photo" src="${photo}" alt="" loading="lazy" width="480" height="270" />` : ""}
+          <div class="top"><div class="avatar">${escapeHtml(initials(l.name))}</div><span class="nm">${escapeHtml(l.name)}</span>${bandChip(l)}</div>
+          <div class="ph-row"><span class="ph-num">+91 ${escapeHtml(l.phone)}</span>
+            <a class="call-btn" href="tel:+91${escapeHtml(l.phone)}" aria-label="Call ${escapeHtml(l.name)}" data-call="${l.id}">${PHONE_SVG}</a></div>
+          <div class="meta">${l.budget ? `<span class="chip chip-src">${escapeHtml(l.budget)}</span>` : ""}${l.property ? `<span class="chip chip-pink">${escapeHtml(propertyLabel(l.property))}</span>` : ""}<span class="chip chip-src">${escapeHtml(l.source)}</span>${repoolReady(l) ? '<span class="chip chip-hot">REPOOL</span>' : ""}</div>
+          <div class="foot"><span>${timeAgo(l.createdAt)} · ${lastTxt}</span>${agent ? `<span class="agent-chip"><span class="av">${escapeHtml(initials(agent.name))}</span>${escapeHtml(agent.name.split(" ")[0])}</span>` : ""}</div>
+          <div class="next-line tone-${na.tone}"><span class="dot"></span>${escapeHtml(na.label)}</div>
+        </article>`;
+    }
+    function rowHTML(l: Lead): string {
+      const na = nextAction(l);
+      const agent = s.agents.find((a) => a.id === l.agentId);
+      return `
+        <div class="list-row ${selected.has(l.id) ? "selected" : ""}" data-open="${l.id}" tabindex="0" role="button" aria-label="Open ${escapeHtml(l.name)}'s file">
+          <label class="sel-box" aria-label="Select ${escapeHtml(l.name)}"><input type="checkbox" data-sel="${l.id}" ${selected.has(l.id) ? "checked" : ""} /></label>
+          <div class="avatar">${escapeHtml(initials(l.name))}</div>
+          <div class="lr-main">
+            <div class="lr-name">${escapeHtml(l.name)} ${bandChip(l)}</div>
+            <div class="lr-sub"><span>+91 ${escapeHtml(l.phone)}</span>${l.budget ? `<span>${escapeHtml(l.budget)}</span>` : ""}${l.property ? `<span>${escapeHtml(propertyLabel(l.property))}</span>` : ""}<span>${escapeHtml(l.source)}</span>${agent ? `<span>${escapeHtml(agent.name)}</span>` : ""}<span>${escapeHtml(na.label)}</span></div>
+          </div>
+          <span class="chip chip-pink lr-stage">${l.stage}</span>
+          <a class="call-btn" href="tel:+91${escapeHtml(l.phone)}" aria-label="Call ${escapeHtml(l.name)}" data-call="${l.id}">${PHONE_SVG}</a>
+        </div>`;
+    }
+    function renderBoard() {
+      let any = false;
+      const newCounts = new Map<string, number>();
+      board.innerHTML = STAGES.map((stage) => {
+        const leads = sorted(s.leads.filter((l) => l.stage === stage && passes(l)));
+        newCounts.set(stage, leads.length);
+        if (leads.length) any = true;
+        const hotN = leads.filter((l) => scoreLead(l).band === "HOT").length;
+        const sub = leads.length ? `${leads.length} lead${leads.length === 1 ? "" : "s"}${hotN ? ` · ${hotN} hot` : ""}` : "No leads";
+        const isCol = collapsed.has(stage);
+        return `<section class="col ${isCol ? "collapsed" : ""}" data-stage="${stage}">
+          <div class="col-head"><span class="col-name">${stage}<span class="sub">${sub}</span></span><span style="display:flex;align-items:center;gap:6px"><span class="cnt" data-cnt="${stage}">${leads.length}</span><button class="col-toggle" data-collapse="${stage}" type="button" aria-label="${isCol ? "Expand" : "Collapse"} ${stage} column" aria-expanded="${!isCol}">${isCol ? "+" : "−"}</button></span></div>
+          <div class="col-body">${leads.map(cardHTML).join("") || '<p class="col-empty">No leads in this stage</p>'}</div>
+        </section>`;
+      }).join("");
+      // Count tick: animate counts that changed since last render
+      newCounts.forEach((n, stage) => {
+        if (prevCounts.has(stage) && prevCounts.get(stage) !== n) {
+          board.querySelector(`[data-cnt="${stage}"]`)?.classList.add("tick");
+        }
+      });
+      prevCounts = newCounts;
+      return any;
+    }
+    function renderList() {
+      const leads = sorted(s.leads.filter(passes));
+      listView.innerHTML = leads.map(rowHTML).join("");
+      return leads.length > 0;
+    }
+    function render() {
+      renderFilterNote();
+      document.getElementById("firstRun")!.innerHTML = firstRunHTML();
+      board.style.display = viewMode === "board" ? "" : "none";
+      listView.style.display = viewMode === "list" ? "" : "none";
+      board.classList.toggle("compact", density === "compact");
+      board.classList.toggle("dnd-on", dndOn());
+      if (!featureOn(s, "crm")) {
+        board.innerHTML = `<div class="card empty" style="flex:1">The CRM feature is currently OFF. Your data is safe — CSV export above is always available. To turn it ON, go to the Features screen.</div>`;
+        listView.innerHTML = "";
+        return;
+      }
+      const any = viewMode === "board" ? renderBoard() : renderList();
+      const emptyEl = document.getElementById("boardEmpty")!;
+      if (any) { emptyEl.style.display = "none"; emptyEl.innerHTML = ""; }
+      else {
+        emptyEl.style.display = "block";
+        emptyEl.innerHTML = s.leads.length === 0
+          ? `<div class="card empty-rich"><div class="ic-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg></div><h2>No leads yet</h2><p>New enquiries from the website will appear here — each one as a card with budget, project and the next action to take.</p><a class="btn btn-pink btn-sm" href="/">See the customer website</a></div>`
+          : `<div class="card empty-rich"><h2>No leads in this filter</h2><p>Try a different filter or clear the search.</p></div>`;
+      }
+      wireCards();
+      updateBulkBar();
+    }
+    function wireCards() {
+      document.querySelectorAll("[data-open]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          const t = e.target as HTMLElement;
+          if (t.closest("[data-call]") || t.closest(".sel-box")) return; // call = tel: only; checkbox = select only
+          openLead((el as HTMLElement).dataset.open!);
+        });
+        el.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") { e.preventDefault(); openLead((el as HTMLElement).dataset.open!); } });
+      });
+      document.querySelectorAll("[data-sel]").forEach((el) => {
+        el.addEventListener("change", () => {
+          const id = (el as HTMLElement).dataset.sel!;
+          (el as HTMLInputElement).checked ? selected.add(id) : selected.delete(id);
+          el.closest("[data-open]")?.classList.toggle("selected", selected.has(id));
+          updateBulkBar();
+        });
+      });
+      document.querySelectorAll("[data-collapse]").forEach((b) => b.addEventListener("click", () => {
+        const st = (b as HTMLElement).dataset.collapse!;
+        collapsed.has(st) ? collapsed.delete(st) : collapsed.add(st);
+        lsSet("reos_crm_collapsed", JSON.stringify([...collapsed]));
+        render();
+      }));
+      if (dndOn() && viewMode === "board") wireDrag();
+    }
+    // ---- Drag & drop (desktop only; FLIP settle on drop) ----
+    let dragId = "";
+    function wireDrag() {
+      board.querySelectorAll(".lead-card").forEach((card) => {
+        const el = card as HTMLElement;
+        el.draggable = true;
+        el.addEventListener("dragstart", (e) => {
+          dragId = el.dataset.open || "";
+          el.classList.add("dragging");
+          (e as DragEvent).dataTransfer?.setData("text/plain", dragId);
+          if ((e as DragEvent).dataTransfer) (e as DragEvent).dataTransfer!.effectAllowed = "move";
+        });
+        el.addEventListener("dragend", () => {
+          el.classList.remove("dragging");
+          board.querySelectorAll(".col.drop-over").forEach((c) => c.classList.remove("drop-over"));
+        });
+      });
+      board.querySelectorAll(".col").forEach((col) => {
+        const c = col as HTMLElement;
+        c.addEventListener("dragover", (e) => { e.preventDefault(); c.classList.add("drop-over"); });
+        c.addEventListener("dragleave", () => c.classList.remove("drop-over"));
+        c.addEventListener("drop", (e) => {
+          e.preventDefault();
+          c.classList.remove("drop-over");
+          const id = dragId || (e as DragEvent).dataTransfer?.getData("text/plain") || "";
+          const lead = s.leads.find((x) => x.id === id);
+          const target = c.dataset.stage as Lead["stage"];
+          if (!lead || !target) return;
+          if (lead.stage === target) {
+            const card = board.querySelector(`[data-open="${id}"]`);
+            card?.classList.remove("shake"); void (card as HTMLElement)?.offsetWidth; card?.classList.add("shake");
+            return;
+          }
+          const srcCard = board.querySelector(`[data-open="${id}"]`) as HTMLElement | null;
+          const rect = srcCard?.getBoundingClientRect();
+          moveStage(lead, target, false);
+          // FLIP: animate from the old position into the new column slot
+          const newCard = board.querySelector(`[data-open="${id}"]`) as HTMLElement | null;
+          if (rect && newCard) {
+            const nr = newCard.getBoundingClientRect();
+            const dx = rect.left - nr.left, dy = rect.top - nr.top;
+            newCard.style.transition = "none";
+            newCard.style.transform = `translate(${dx}px, ${dy}px) scale(1.02)`;
+            requestAnimationFrame(() => {
+              newCard.style.transition = "transform .38s cubic-bezier(.34,1.3,.64,1)";
+              newCard.style.transform = "";
+              setTimeout(() => { newCard.style.transition = ""; }, 420);
+            });
+          }
+          newCard?.classList.add("drop-settle");
+          (window as any).showToast?.(`${lead.name.split(" ")[0]} → ${target} ✓`);
+        });
+      });
+    }
+    function moveStage(l: Lead, st: Lead["stage"], toastIt = true) {
+      if (l.stage === st) return;
+      l.stage = st;
+      l.events.push({ at: new Date().toISOString(), type: "stage", text: `Stage changed: ${st}` });
+      saveState(s); syncLatestEvent(s, l); render(); flashCard(l.id);
+      if (toastIt) (window as any).showToast?.(`Stage: ${st} ✓`);
+    }
+    // Stage-move / action feedback: brief ring pulse on the card that just changed.
+    function flashCard(id: string) {
+      const card = document.querySelector(`[data-open="${id}"]`);
+      if (card) { card.classList.remove("just-moved"); void (card as HTMLElement).offsetWidth; card.classList.add("just-moved"); }
+    }
+    // ---- Bulk select ----
+    function updateBulkBar() {
+      const n = selected.size;
+      bulkBar.classList.toggle("on", n > 0);
+      document.body.classList.toggle("has-bulk", n > 0);
+      document.getElementById("bulkN")!.textContent = `${n} selected`;
+    }
+    function downloadCSV(csv: string, name: string) {
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+    // ---- Keyboard navigation ----
+    function focusCard(el: Element | null) { (el as HTMLElement | null)?.focus(); }
+    document.addEventListener("keydown", (e) => {
+      const t = e.target as HTMLElement;
+      const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
+      if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search")!.focus(); return; }
+      if (e.key === "Escape" && drawer.classList.contains("open")) { closeDrawer(); return; }
+      if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      const card = t.closest("[data-open]") as HTMLElement | null;
+      if (!card || drawer.classList.contains("open")) return;
+      e.preventDefault();
+      if (viewMode === "list") {
+        const rows = [...listView.querySelectorAll("[data-open]")];
+        const i = rows.indexOf(card);
+        if (e.key === "ArrowDown") focusCard(rows[i + 1] || null);
+        if (e.key === "ArrowUp") focusCard(rows[i - 1] || null);
+        return;
+      }
+      const col = card.closest(".col") as HTMLElement;
+      const inCol = [...col.querySelectorAll("[data-open]")];
+      const i = inCol.indexOf(card);
+      if (e.key === "ArrowDown") focusCard(inCol[i + 1] || null);
+      else if (e.key === "ArrowUp") focusCard(inCol[i - 1] || null);
+      else {
+        const cols = [...board.querySelectorAll(".col")];
+        const ci = cols.indexOf(col);
+        const targetCol = cols[e.key === "ArrowRight" ? ci + 1 : ci - 1];
+        if (!targetCol) return;
+        const tCards = [...targetCol.querySelectorAll("[data-open]")];
+        focusCard(tCards[Math.min(i, tCards.length - 1)] || null);
+      }
+    });
+    function openLead(id: string) {
+      openId = id;
+      const l = s.leads.find((x) => x.id === id);
+      if (!l) return;
+      document.getElementById("dAvatar")!.textContent = initials(l.name);
+      document.getElementById("dName")!.textContent = l.name;
+      document.getElementById("dChips")!.innerHTML = `${bandChip(l)}<span class="chip chip-src">${escapeHtml(l.source)}</span><span class="chip chip-pink">${l.stage}</span><span class="chip chip-grey">in stage ${timeAgo(stageSince(l))}</span>`;
+      const na = nextAction(l);
+      document.getElementById("dNext")!.innerHTML = `<span class="dot" style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block"></span> Next: ${escapeHtml(na.label)}`;
+      document.getElementById("dNext")!.className = `next-line tone-${na.tone}`;
+      (document.getElementById("dCall") as HTMLAnchorElement).href = `tel:+91${String(l.phone).replace(/\D/g, "")}`;
+      (document.getElementById("dWa") as HTMLAnchorElement).href = `https://wa.me/${s.settings.waNumber || company.waNumber}?text=${encodeURIComponent(`Hello ${l.name.split(" ")[0]}, this is Pinkwall Group.`)}`;
+      const agent = s.agents.find((a) => a.id === l.agentId);
+      const NR = "Not recorded yet";
+      document.getElementById("dInfo")!.innerHTML = [
+        ["Phone", `+91 ${l.phone}`], ["WhatsApp", `+91 ${l.phone}`], ["Email", l.email || NR],
+        ["Budget", l.budget || "Not shared"], ["Buying Timeline", l.timeline || "Not shared"],
+        ["Property", propertyLabel(l.property) || "—"],
+        ["Preferred Area", l.preferredArea || areaOfLead(l)],
+        ["Property Type", l.propertyType || NR],
+        ["Decision-Maker", l.decisionMaker || NR],
+        ["Loan / Pre-Approval", l.loanStatus || NR],
+        ["Tags", l.tags?.length ? l.tags.join(", ") : NR],
+        ["Agent", agent?.name || "—"], ["Source", l.source],
+        ["Campaign", s.campaigns.find((c) => c.id === l.campaignId)?.name || NR],
+        ["Deal Value", l.dealValueInr ? `₹${l.dealValueInr.toLocaleString("en-IN")}` : NR],
+        ["Lost Reason", l.lostReason || NR],
+        ["Enquiry", `${timeAgo(l.createdAt)} (${new Date(l.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })})`],
+        ["Calls", l.callCount ? `${l.callCount} · last ${l.lastCallAt ? timeAgo(l.lastCallAt) : "—"}` : "Not yet"],
+        ["Customer Replied", l.replied ? "Yes — follow-ups paused" : "No"],
+        ["Visit", l.visitAt ? `${new Date(l.visitAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · ${l.visitStatus || "booked"}${l.noShowCount ? ` · no-shows: ${l.noShowCount}` : ""}` : "No visit booked"],
+        ["Message", l.message || "—"],
+      ].map(([k, v]) => `<div class="row"><span class="k">${k}</span><span class="v">${escapeHtml(v)}</span></div>`).join("");
+      // Editable profile fields — current real values only (blank = not recorded).
+      (document.getElementById("dEmail") as HTMLInputElement).value = l.email || "";
+      (document.getElementById("dPropType") as HTMLSelectElement).value = l.propertyType || "";
+      (document.getElementById("dPrefArea") as HTMLInputElement).value = l.preferredArea || "";
+      (document.getElementById("dDecision") as HTMLInputElement).value = l.decisionMaker || "";
+      (document.getElementById("dLoan") as HTMLSelectElement).value = l.loanStatus || "";
+      (document.getElementById("dTags") as HTMLInputElement).value = (l.tags || []).join(", ");
+      const campSel = document.getElementById("dCampaign") as HTMLSelectElement;
+      campSel.innerHTML = `<option value="">No campaign</option>` + s.campaigns.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+      campSel.value = l.campaignId || "";
+      (document.getElementById("dDealValue") as HTMLInputElement).value = l.dealValueInr ? String(l.dealValueInr) : "";
+      (document.getElementById("dLostReason") as HTMLSelectElement).value = l.lostReason || "";
+      document.getElementById("dStages")!.innerHTML = STAGES.map((st) =>
+        `<button class="fchip stage-chip ${st === l.stage ? "on" : ""}" data-stage="${st}" type="button" aria-pressed="${st === l.stage}">${st}</button>`).join("");
+      document.querySelectorAll("[data-stage]").forEach((b) => b.addEventListener("click", () => {
+        const st = (b as HTMLElement).dataset.stage as Lead["stage"];
+        if (st === l.stage) return;
+        moveStage(l, st);
+        openLead(l.id);
+      }));
+      document.getElementById("dVisitInfo")!.innerHTML = l.visitAt
+        ? `Visit: <b>${new Date(l.visitAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</b> · status: <b>${l.visitStatus}</b>${l.noShowCount ? ` · no-shows: ${l.noShowCount}` : ""}`
+        : "No visit booked yet.";
+      // Full conversation: events + WhatsApp messages merged, newest first.
+      const KIND_LBL: Record<string, string> = { "auto-reply": "60-sec reply", "reminder-24h": "Visit reminder (24h)", "reminder-2h": "Visit reminder (2h)", "noshow-rebook": "No-show re-book", "drip": "Follow-up", "morning-guide": "Morning Guide" };
+      const MSG_ST: Record<string, string> = { queued: "Queued — waiting for WhatsApp activation", sent: "Sent ✓", paused: "PAUSED — customer replied", cancelled: "Stopped" };
+      const EV_LBL: Record<string, string> = { created: "Enquiry", call: "Call", note: "Note", stage: "Stage", message: "Message", visit: "Visit", system: "System", reply: "Reply" };
+      const tl = leadTimeline(s, l);
+      document.getElementById("dTimeline")!.innerHTML = tl.length ? tl.map((e) => {
+        if (e.kind === "message") {
+          return `<div class="ev" data-type="message"><div><span class="chip chip-src" style="font-size:10.5px">WhatsApp · ${escapeHtml(KIND_LBL[e.type] || e.type)}</span> <span class="chip ${e.status === "sent" ? "chip-green" : e.status === "paused" ? "chip-warm" : "chip-grey"}" style="font-size:10.5px">${escapeHtml(MSG_ST[e.status || "queued"] || e.status || "")}</span><div style="margin-top:4px">${escapeHtml(e.text)}</div></div><div class="when">${new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · ${timeAgo(e.at)}</div></div>`;
+        }
+        return `<div class="ev" data-type="${escapeHtml(e.type)}"><div><span class="chip chip-grey" style="font-size:10.5px">${escapeHtml(EV_LBL[e.type] || e.type)}</span> ${escapeHtml(e.text)}</div><div class="when">${new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · ${timeAgo(e.at)}</div></div>`;
+      }).join("") : `<p class="empty">No history yet — calls, messages and visits will appear here.</p>`;
+      drawer.classList.add("open"); back.classList.add("open");
+      document.getElementById("drawerClose")!.focus();
+    }
+    function closeDrawer() { drawer.classList.remove("open"); back.classList.remove("open"); openId = ""; }
+    document.getElementById("drawerClose")!.addEventListener("click", closeDrawer);
+    back.addEventListener("click", closeDrawer);
+
+    document.getElementById("dLogCall")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      l.callCount += 1; l.lastCallAt = new Date().toISOString();
+      if (l.stage === "New") l.stage = "Contacted";
+      l.events.push({ at: new Date().toISOString(), type: "call", text: "Agent made a call (logged)" });
+      saveState(s); syncLatestEvent(s, l); render(); flashCard(l.id); openLead(l.id);
+      (window as any).showToast?.("Call logged ✓");
+    });
+    document.getElementById("dRepool")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      const t = repool(s, l, "Owner");
+      saveState(s); syncLatestEvent(s, l); render(); flashCard(l.id); openLead(l.id);
+      (window as any).showToast?.(t ? `Lead assigned to ${t.name} ✓` : "No other agent available");
+    });
+    document.getElementById("dBookVisit")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      const v = (document.getElementById("dVisitWhen") as HTMLInputElement).value;
+      const err = document.getElementById("dVisitErr")!;
+      if (!v) { err.textContent = "Please select a date and time first."; err.classList.add("on"); return; }
+      const res = bookVisit(s, l, new Date(v).toISOString());
+      if (!res.ok) { err.textContent = res.error || ""; err.classList.add("on"); return; }
+      err.classList.remove("on");
+      saveState(s);
+      syncVisitToSupabase(s, l).then(() => saveState(s));
+      syncLatestEvent(s, l);
+      render(); openLead(l.id);
+      (window as any).showToast?.("Visit booked — reminders queued ✓");
+    });
+    document.getElementById("dVisitDone")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      markVisit(s, l, true); saveState(s); syncLatestEvent(s, l); render(); openLead(l.id);
+    });
+    document.getElementById("dVisitNoShow")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      markVisit(s, l, false); saveState(s); syncLatestEvent(s, l); render(); openLead(l.id);
+      (window as any).showToast?.("Marked as no-show — re-booking message queued");
+    });
+    document.getElementById("dSaveProfile")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      updateProfile(l, {
+        email: (document.getElementById("dEmail") as HTMLInputElement).value,
+        propertyType: (document.getElementById("dPropType") as HTMLSelectElement).value,
+        preferredArea: (document.getElementById("dPrefArea") as HTMLInputElement).value,
+        decisionMaker: (document.getElementById("dDecision") as HTMLInputElement).value,
+        loanStatus: (document.getElementById("dLoan") as HTMLSelectElement).value,
+        tags: (document.getElementById("dTags") as HTMLInputElement).value.split(","),
+      });
+      setLeadCampaign(l, (document.getElementById("dCampaign") as HTMLSelectElement).value);
+      setDealValue(l, Number((document.getElementById("dDealValue") as HTMLInputElement).value) || 0);
+      setLostReason(l, (document.getElementById("dLostReason") as HTMLSelectElement).value);
+      saveState(s); syncLatestEvent(s, l); render(); openLead(l.id);
+      (window as any).showToast?.("Client details saved ✓");
+    });
+    document.getElementById("dSetFollow")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      const v = (document.getElementById("dFollowWhen") as HTMLInputElement).value;
+      const err = document.getElementById("dFollowErr")!;
+      if (!v) { err.textContent = "Please select a date and time first."; err.classList.add("on"); return; }
+      const res = setFollowUp(s, l, new Date(v).toISOString());
+      if (!res.ok) { err.textContent = res.error || ""; err.classList.add("on"); return; }
+      err.classList.remove("on");
+      saveState(s); syncLatestEvent(s, l); render(); openLead(l.id);
+      (window as any).showToast?.("Follow-up set — message queued ✓");
+    });
+    document.getElementById("dAddNote")!.addEventListener("click", () => {
+      const l = s.leads.find((x) => x.id === openId); if (!l) return;
+      const ta = document.getElementById("dNote") as HTMLTextAreaElement;
+      if (!ta.value.trim()) return;
+      l.events.push({ at: new Date().toISOString(), type: "note", text: ta.value.trim() });
+      ta.value = "";
+      saveState(s); syncLatestEvent(s, l); openLead(l.id);
+    });
+
+    document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+      filter = (b as HTMLElement).dataset.f || "all";
+      document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", (x as HTMLElement).dataset.f === filter));
+      try { localStorage.setItem("reos_crm_savedview", filter); } catch {}
+      render();
+    }));
+    // Restore the last used view (saved views persist across visits).
+    try {
+      const savedView = localStorage.getItem("reos_crm_savedview");
+      if (savedView && ["all", "new", "hot", "overdue", "today", "nocall", "repool", "hotnocall", "visitstoday"].includes(savedView)) {
+        filter = savedView;
+        document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", (x as HTMLElement).dataset.f === filter));
+      }
+    } catch {}
+    document.getElementById("search")!.addEventListener("input", (e) => { query = (e.target as HTMLInputElement).value.trim(); render(); });
+    document.getElementById("sortSel")!.addEventListener("change", (e) => { sortBy = (e.target as HTMLSelectElement).value; render(); });
+    document.getElementById("exportBtn")!.addEventListener("click", () => {
+      downloadCSV(leadsToCSV(s), `pinkwall-leads-${new Date().toISOString().slice(0, 10)}.csv`);
+      s.settings.lastExportAt = new Date().toISOString();
+      saveState(s);
+      (window as any).showToast?.("CSV downloaded ✓");
+    });
+    // View + density toggles
+    const viewBoardBtn = document.getElementById("viewBoard")!;
+    const viewListBtn = document.getElementById("viewList")!;
+    function syncSegs() {
+      viewBoardBtn.classList.toggle("on", viewMode === "board");
+      viewListBtn.classList.toggle("on", viewMode === "list");
+      viewBoardBtn.setAttribute("aria-pressed", String(viewMode === "board"));
+      viewListBtn.setAttribute("aria-pressed", String(viewMode === "list"));
+      document.getElementById("densComf")!.classList.toggle("on", density === "comfortable");
+      document.getElementById("densCompact")!.classList.toggle("on", density === "compact");
+    }
+    viewBoardBtn.addEventListener("click", () => { viewMode = "board"; lsSet("reos_crm_view", viewMode); syncSegs(); render(); });
+    viewListBtn.addEventListener("click", () => { viewMode = "list"; lsSet("reos_crm_view", viewMode); syncSegs(); render(); });
+    document.getElementById("densComf")!.addEventListener("click", () => { density = "comfortable"; lsSet("reos_crm_density", density); syncSegs(); render(); });
+    document.getElementById("densCompact")!.addEventListener("click", () => { density = "compact"; lsSet("reos_crm_density", density); syncSegs(); render(); });
+    // Bulk actions
+    (document.getElementById("bulkStage") as HTMLSelectElement).innerHTML = STAGES.map((st) => `<option value="${st}">${st}</option>`).join("");
+    document.getElementById("bulkMove")!.addEventListener("click", () => {
+      const st = (document.getElementById("bulkStage") as HTMLSelectElement).value as Lead["stage"];
+      let moved = 0;
+      selected.forEach((id) => {
+        const l = s.leads.find((x) => x.id === id);
+        if (l && l.stage !== st) { l.stage = st; l.events.push({ at: new Date().toISOString(), type: "stage", text: `Stage changed: ${st} (bulk)` }); syncLatestEvent(s, l); moved++; }
+      });
+      saveState(s); render();
+      (window as any).showToast?.(moved ? `${moved} lead${moved === 1 ? "" : "s"} → ${st} ✓` : "Already in that stage");
+    });
+    document.getElementById("bulkExport")!.addEventListener("click", () => {
+      downloadCSV(leadsToCSV(s, selected), `pinkwall-leads-selected-${new Date().toISOString().slice(0, 10)}.csv`);
+      (window as any).showToast?.("Selected leads exported ✓");
+    });
+    document.getElementById("bulkClear")!.addEventListener("click", () => { selected.clear(); render(); });
+    dndMQ.addEventListener("change", () => render()); coarseMQ.addEventListener("change", () => render());
+
+    // Topbar/sidebar search lands here as /crm/?q=… — apply it before first render.
+    // Deep-link filters from stat cards / chart segments elsewhere in the panels.
+    const params = new URLSearchParams(location.search);
+    const preQ = params.get("q");
+    if (preQ) {
+      query = preQ.trim();
+      (document.getElementById("search") as HTMLInputElement).value = preQ;
+    }
+    const preF = params.get("f");
+    if (preF && ["all", "new", "hot", "overdue", "today", "nocall", "repool", "hotnocall", "visitstoday"].includes(preF)) {
+      filter = preF;
+      document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", (x as HTMLElement).dataset.f === filter));
+    }
+    qStage = params.get("stage") || "";
+    qSource = params.get("source") || "";
+    qArea = params.get("area") || "";
+    qDay = params.get("day") || "";
+    qAgent = params.get("agent") || "";
+    qFunnel = params.get("funnel") || "";
+    qFrom = params.get("from") || "";
+    qTo = params.get("to") || "";
+    qCampaign = params.get("campaign") || "";
+    function renderFilterNote() {
+      const bits: string[] = [];
+      if (qStage) bits.push(`Stage: ${qStage}`);
+      if (qSource) bits.push(`Source: ${qSource}`);
+      if (qArea) bits.push(`Area: ${qArea}`);
+      if (qDay) bits.push(`Enquiries on ${new Date(qDay + "T00:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`);
+      if (qFrom || qTo) bits.push(`Enquiries ${qFrom ? "from " + qFrom : ""}${qFrom && qTo ? " " : ""}${qTo ? "to " + qTo : ""}`);
+      if (qAgent) bits.push(`Agent: ${s.agents.find((a) => a.id === qAgent)?.name || "—"}`);
+      if (qFunnel) bits.push(`Funnel step: ${qFunnel === "qualified" ? "Qualified" : qFunnel === "visit" ? "Site Visit" : "Booked"}`);
+      if (qCampaign) bits.push(`Campaign: ${s.campaigns.find((c) => c.id === qCampaign)?.name || "—"}`);
+      const el = document.getElementById("crmFilterNote")!;
+      el.innerHTML = bits.length
+        ? `<div class="deadline-banner" role="status" style="margin-bottom:12px"><span>Showing leads — <b>${escapeHtml(bits.join(" · "))}</b></span><a class="btn btn-ghost btn-sm" href="/crm/">Clear filter</a></div>`
+        : "";
+    }
+    syncSegs();
+    render();
+    const preLead = params.get("lead");
+    if (preLead) openLead(preLead);
+  </script>
+</App>
